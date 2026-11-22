@@ -5,7 +5,7 @@ export const IOI = { 2002: 8, 2003: 8, 2004: 9, 2005: 8, 2006: 8, 2007: 8 }; // 
 export const CONTEST_MONTH = 9, SELECT_MONTH = 5;
 const school = (s) => ['중학', '고등'].includes(stageOf(s));
 const once = (s, flag, id) => { s.flags[flag] = true; s.queue.unshift(id); };
-// 대회 카드 인물. 게임 안 명단에 넣지 않고 대회 장면에만 나온다. 라이벌 그림은 실사가 아닌 일러스트만 쓴다.
+// 대회 카드 인물. 게임 안 명단에 넣지 않고 대회 장면에만 나온다. 학생 때 그림도 실사로 바꿨다(사용자 지시 2026-11-22).
 export const IOI_CAST = {
   prof: { name: '남궁현 교수', team: '대표팀 지도 교수', art: 'ioi-p-prof' },
   seoha: { name: '윤서하', team: '대표팀 조교 선배', art: 'ioi-p-seoha' },
@@ -29,13 +29,14 @@ export function scoreOf(s) {
   let v = iq + (f.코딩전략 ? 12 : 0);
   if (f.코딩1일차넘김) v += 8; else if (f.코딩1일차집착) v += iq >= 140 ? 8 : -4;
   if (f.코딩2일차수정) v += iq >= 126 ? 15 : -10;
+  if (f.코딩복기) v += 5; // 1일 차 밤에 넷이 복기했다
   return v;
 }
 export const medalOf = (score) => (score >= 165 ? 'gold' : score >= 135 ? 'silver' : score >= 110 ? 'bronze' : 'none');
 // 2일 차 선택 뒤 부른다. 한 번 나가면 다시 나가지 않는다.
 export function finishIoi(s) {
   const id = `code_ioi_${s.year}_${medalOf(scoreOf(s))}`;
-  for (const k of ['코딩전략', '코딩1일차넘김', '코딩1일차집착', '코딩2일차수정']) delete s.flags[k];
+  for (const k of ['코딩전략', '코딩1일차넘김', '코딩1일차집착', '코딩2일차수정', '코딩복기']) delete s.flags[k];
   s.flags.코딩출전완료 = true; s.queue.unshift(id);
   return id;
 }
@@ -50,7 +51,9 @@ export function onMonth(s) {
     if (iq >= 101) { f.코딩대표 = s.year; s.queue.unshift('code_select_win'); } else s.queue.unshift('code_select_lose');
     return s;
   }
-  if (f.코딩대표 === s.year && IOI[s.year] === s.month) { delete f.코딩대표; s.queue.unshift(`code_ioi_open_${s.year}`); return s; }
+  // 대회 달: 출국 전날 이야기 → 개막. 대표가 된 뒤 대회 전 달에는 합숙 이야기(사용자 지시 2026-11-22).
+  if (f.코딩대표 === s.year && IOI[s.year] === s.month) { delete f.코딩대표; s.queue.unshift(`code_ioi_eve_${s.year}`); return s; }
+  if (f.코딩대표 === s.year && s.month < IOI[s.year] && !f.코딩합숙세아) { f.코딩합숙세아 = true; s.queue.unshift('code_camp_seah', 'code_camp_taeo'); return s; }
   if (f.코딩대표 && f.코딩대표 !== s.year) delete f.코딩대표;
   if (n >= 3 && !f.코딩첫프로그램) { once(s, '코딩첫프로그램', 'code_first'); return s; }
   if (n >= 6 && !f.코딩홈페이지) { once(s, '코딩홈페이지', 'code_home'); return s; }

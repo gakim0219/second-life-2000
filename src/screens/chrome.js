@@ -2,7 +2,7 @@
 import { h } from '../ui.js';
 import { icon } from './icons.js';
 const TABS = [['home', '일상', 'home'], ['map', '동네', 'map'], ['people', '사람들', 'heart'], ['album', '기억', 'memory'], ['invest', '자산', 'chart']];
-const OWNER = { messenger: 'people', home: 'home', stat: 'home', company: 'home', settings: 'home', map: 'map', place: 'map', people: 'people', person: 'people', love: 'people', family: 'people', crush: 'people', album: 'album', invest: 'invest', asset: 'invest', account: 'invest' };
+const OWNER = { messenger: 'people', home: 'home', stat: 'home', company: 'home', job: 'home', settings: 'home', map: 'map', place: 'map', people: 'people', person: 'people', love: 'people', family: 'people', crush: 'people', album: 'album', invest: 'invest', asset: 'invest', account: 'invest' };
 let hdr = null, nav = null, pill = null, when = null;
 function mount(ctx) {
   const go = (name) => { ctx.stack.length = 0; return ctx.go(name, {}, { replace: true }); };

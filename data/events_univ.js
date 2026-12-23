@@ -1,4 +1,4 @@
-// 대학(한성국립대·NIT)과 사회인 이야기. 태산대·신라전문대는 이야기가 없다.
+// 대학(한성국립대·NIT)과 사회인 이야기. 태산대는 events_taesan.js, 신라전문대는 events_silla.js에 있다.
 // 대학 이름과 인물·사건은 모두 가상이다. 능력 상승 숫자는 문구에 쓰지 않는다.
 //
 // 달력 약속
@@ -10,6 +10,7 @@
 // - '군입대' / '전역': 군 복무 중 = 군입대가 있고 전역이 없음.
 // - '진로:창업|대학원|프리랜서|1년더', '졸업:한성국립대|NIT'.
 const SNU = '한성국립대';
+import { careerText, careerChoices } from './events_career.js';
 const NIT = 'NIT';
 const SEX_KEY = { 여: 'f', 남: 'm' };
 const SNU_YEAR = { 1: { 여: 2008, 남: 2008 }, 2: { 여: 2009, 남: 2009 }, 3: { 여: 2010, 남: 2012 }, 4: { 여: 2011, 남: 2013 } };
@@ -238,13 +239,13 @@ for (const [k, c] of Object.entries(CONTEST)) {
 }
 function contestApply(school, sex) {
   const snu = school === SNU;
-  const year = snu ? SNU_YEAR[3][sex] : (sex === '여' ? 2010 : 2012);
+  const year = snu ? SNU_YEAR[3][sex] : (sex === '여' ? 2010 : 2013); // NIT 남자는 2012년 9월에 복학하므로 그다음 봄에 신청한다
   return {
     id: `u_contest_${snu ? 'snu' : 'mit'}_${SEX_KEY[sex]}`, title: snu ? '여름 공모전' : '여름 연구·프로젝트 참여',
     text: snu
       ? '여름방학 공모전 모집 공고가 학과 게시판에 붙었다. 통계 조교 도경환이 덧붙인다. "질문 환영합니다. 다만 시험에 나와요는 빼고요." 논문 팀에는 생명과학과 태은정이 있다. "이 데이터 세 번 돌렸어요. 네 번째는 같이 볼래요?" 영상 팀에는 민아영이, 창업 아이디어 팀에는 손재윤이 있다. "말로 하지 말고 잠깐만. 그거 지금 만들어 볼게."'
       : '여름방학 연구 참여와 프로젝트 모집이 시작됐다. 대학원 조교 나혜원이 게시판 앞에서 말한다. "한국어로 설명해도 점수는 똑같아요. 다시 풀어 오세요." 영상 제작 팀과 창업 경진 팀도 사람을 구한다.',
-    when: { year, month: snu ? 7 : 5, school, sex },
+    when: { year, month: snu ? 7 : sex === '여' ? 5 : 4, school, sex },
     choices: [
       { label: snu ? '논문·기획안 팀에 들어간다' : '연구 참여를 신청한다', effect: { set: ['공모논문'], stress: 3 }, result: '자료 목록을 받았다. 방학 동안 활동 칸을 이 일에 쓰기로 했다.' },
       { label: snu ? '광고·영상 팀에 들어간다' : '영상 프로젝트에 들어간다', effect: { set: ['공모영상'], stress: 3 }, result: '콘티를 그리는 것부터 시작했다. 촬영 일정은 아직 비어 있다.' },
@@ -286,21 +287,15 @@ const contestApplyEvents = [];
 for (const school of [SNU, NIT]) for (const sex of ['여', '남']) contestApplyEvents.push(contestApply(school, sex), internApply(school, sex));
 
 // ---------- 진로 선택과 졸업 ----------
+// 선택지는 네 대학이 함께 쓴다(data/events_career.js). 취업은 일자리 화면(src/job.js)으로 이어진다.
+const CAREER_TEXT = '4학년 겨울이다. 진로 상담 신청서에 다섯 칸이 적혀 있다. 취업, 창업, 대학원, 프리랜서, 한 해 더. 상담실 앞에서 동기들이 서로 어디로 가는지 묻는다.';
 function career(sex) {
   const year = SNU_YEAR[4][sex];
   return {
     id: `u_career_${SEX_KEY[sex]}`, title: '진로 선택',
-    text: '4학년 겨울이다. 진로 상담 신청서에 네 칸이 적혀 있다. 창업, 대학원, 프리랜서, 한 해 더. 맨 위 칸에는 취업이라고 적혀 있지만 글씨가 흐리다. 상담실 앞에서 동기들이 서로 어디로 가는지 묻는다.',
-    when: { year, month: 12, sex, flag: '이야기대학' },
-    choices: [
-      { label: '창업', effect: { set: ['진로:창업'] }, result: '노트에 적어 둔 아이디어 중 가장 오래 남은 것을 골랐다. 첫 달 월세부터 계산했다.',
-        // 이미 회사를 세웠으면 새로 차리는 이야기가 아니다
-        resultOf: (s) => (s.company ? `${s.company.name ?? '내 회사'} 일은 이미 굴러가고 있다. 졸업하면 회사 일에 온종일 매달리기로 했다.` : '노트에 적어 둔 아이디어 중 가장 오래 남은 것을 골랐다. 첫 달 월세부터 계산했다.') },
-      { label: '대학원', when: { tier: { 지능: 3 } }, effect: { set: ['진로:대학원'] }, result: '지도교수에게 추천서를 부탁하러 연구실 문을 두드렸다.' },
-      { label: '프리랜서', effect: { set: ['진로:프리랜서'] }, result: '과외와 번역 의뢰처를 적어 보았다. 출근 시간이 없는 대신 마감이 매달 온다.' },
-      { label: '한 해 더', effect: { set: ['진로:1년더'], graduateYear: sex === '여' ? 2013 : 2015 }, result: '휴학 신청서를 냈다. 한 해 더 준비하기로 했다.' },
-      { label: '아직 열리지 않은 길', when: { flag: '__닫힘' }, result: '이 길은 아직 열리지 않았다.' },
-    ],
+    text: CAREER_TEXT, textOf: (s) => careerText(s, CAREER_TEXT),
+    when: { year, month: 12, sex, stage: '대학', notFlag: '진로:1년더', test: (s) => [SNU, NIT].includes(s.school.대학) },
+    choices: careerChoices(),
   };
 }
 function graduation(school, sex, extra) {
@@ -858,7 +853,7 @@ const midScenes = [
   },
   {
     id: 'u_job_apply_f', title: '원서 철',
-    text: '9월이다. 학교 앞 카페마다 자소서 쓰는 학생이 앉아 있다. 진로 상담실 게시판에 취업이라는 칸이 있지만 아직 열리지 않았다는 안내가 붙어 있다.',
+    text: '9월이다. 학교 앞 카페마다 자소서 쓰는 학생이 앉아 있다. 진로 상담실 게시판에 하반기 공채 공고가 두 겹으로 붙었다. 홈의 일자리 화면에서도 원서를 낼 수 있다.',
     when: { year: 2011, month: 9, sex: '여', flag: '이야기대학' },
     choices: [
       { label: '자기소개서를 정리해 둔다', effect: { stats: { 지능: 1 }, stress: 3 }, result: '지난 활동을 시간순으로 적었다. 쓸 만한 문장은 많지 않았다.' },
@@ -873,7 +868,7 @@ const midScenes = [
   },
   {
     id: 'u_job_apply_m', title: '원서 철',
-    text: '9월이다. 학교 앞 카페마다 자소서 쓰는 학생이 앉아 있다. 진로 상담실 게시판에 취업이라는 칸이 있지만 아직 열리지 않았다는 안내가 붙어 있다.',
+    text: '9월이다. 학교 앞 카페마다 자소서 쓰는 학생이 앉아 있다. 진로 상담실 게시판에 하반기 공채 공고가 두 겹으로 붙었다. 홈의 일자리 화면에서도 원서를 낼 수 있다.',
     when: { year: 2013, month: 9, sex: '남', flag: '이야기대학' },
     choices: [
       { label: '자기소개서를 정리해 둔다', effect: { stats: { 지능: 1 }, stress: 3 }, result: '군 복무 이야기를 한 문단으로 줄였다. 남은 분량은 학교 활동으로 채웠다.' },
@@ -914,19 +909,19 @@ const armyScenes = [
   {
     id: 'u_army_letter', title: '편지',
     text: '가족이 보낸 편지가 도착했다. 어머니의 글씨가 평소보다 커서 두 줄만 읽었는데도 눈이 뜨거워졌다. 침상 옆자리 선임이 편지가 왔다고 장난으로 놀렸다.',
-    when: { flag: '군입대', notFlag: '전역', notSchool: ['태산대', '신라전문대'] },
+    when: { flag: '군입대', notFlags: ['전역', '군입대:고졸'], notSchool: ['태산대', '신라전문대'] },
     effect: { stress: -3 },
   },
   {
     id: 'u_army_worldcup', title: '내무반 월드컵',
     text: '월드컵 경기가 있는 밤, 내무반에서 단체로 TV를 본다. 규칙상 목소리를 낮춰야 하지만 골이 들어가면 참기 어렵다. 한국이 원정 16강에 올랐다는 소식이 병영 전체에 퍼진다.',
-    when: { year: 2010, month: 6, sex: '남', flag: '군입대', notFlag: '전역', notSchool: ['태산대', '신라전문대'] },
+    when: { year: 2010, month: 6, sex: '남', flag: '군입대', notFlags: ['전역', '군입대:고졸'], notSchool: ['태산대', '신라전문대'] },
     effect: { stress: -4, stats: { 인맥: 1 } },
   },
   {
     id: 'u_army_leave', title: '첫 휴가',
     text: '첫 휴가를 나온다. 집 앞 편의점 간판이 그대로인 게 신기하다. 친구에게 연락을 돌렸는데 시간이 맞는 사람은 둘뿐이다.',
-    when: { flag: '군입대', notFlag: '전역', from: 201009, to: 201112, notSchool: ['태산대', '신라전문대'] },
+    when: { flag: '군입대', notFlags: ['전역', '군입대:고졸'], from: 201009, to: 201112, notSchool: ['태산대', '신라전문대'] },
     choices: [
       { label: '가족과 하루를 보낸다', effect: { stress: -6 }, result: '어머니가 밥상을 세 번 차렸다. 마지막 날에는 말없이 가방을 같이 쌌다.' },
       { label: '친구들을 만난다', effect: { stress: -4, stats: { 인맥: 1 }, cash: -80000 }, result: '고깃집에서 군대 얘기만 두 시간을 했다. 막차를 놓칠 뻔했다.' },
@@ -935,7 +930,7 @@ const armyScenes = [
   {
     id: 'u_army_junior', title: '후임',
     text: '3월이다. 새 후임이 들어왔다. 어깨가 굳은 그를 보며 작년의 자신을 떠올린다. 식사 시간에 반찬을 덜어 주니 후임이 크게 고개를 숙인다.',
-    when: { year: 2011, month: 3, flag: '군입대', notFlag: '전역', notSchool: ['태산대', '신라전문대'] },
+    when: { year: 2011, month: 3, flag: '군입대', notFlags: ['전역', '군입대:고졸'], notSchool: ['태산대', '신라전문대'] },
     choices: [
       { label: '먼저 말을 걸어 준다', effect: { stats: { 인맥: 1 }, stress: -2 }, result: '후임이 부산 출신이라고 했다. 사투리가 낯익어서 웃었다.' },
       { label: '규정을 정확히 알려 준다', effect: { stats: { 지능: 1 } }, result: '자주 틀리는 부분만 짚어 줬다. 후임이 수첩에 적었다.' },
@@ -1139,15 +1134,15 @@ const reunions = [
 const S = '사회인';
 const life = [
   { id: 'w_army_enlist', title: '입대', text: '3월, 머리를 짧게 자르고 훈련소 앞에 섰다. 부모님이 손을 흔들었다. 이제 한동안 할 수 있는 일이 많지 않다.',
-    when: { year: 2010, month: 3, sex: '남', stage: '대학', notSchool: ['한성국립대', 'NIT'] }, effect: { set: ['군입대'], stress: 5 } },
+    when: { year: 2010, month: 3, sex: '남', stage: '대학', notSchool: ['한성국립대', 'NIT'], notFlag: '군입대' }, effect: { set: ['군입대'], stress: 5 } },
   { id: 'w_army_leave', title: '첫 휴가', text: '첫 휴가를 나왔다. 집 밥이 이렇게 맛있는 줄 몰랐다. 친구들에게 연락을 돌리는데 나흘이 금방 갔다.',
-    when: { year: 2010, month: 10, flag: '군입대', notFlag: '전역', notSchool: ['한성국립대', 'NIT'] }, effect: { stress: -6 } },
+    when: { year: 2010, month: 10, flag: '군입대', notFlags: ['전역', '군입대:2009'], notSchool: ['한성국립대', 'NIT'] }, effect: { stress: -6 } },
   { id: 'w_army_discharge', title: '전역', text: '12월, 위병소를 걸어 나왔다. 군복을 벗으니 어색하다. 달력에는 복학과 앞으로의 일이 비어 있다.',
-    when: { year: 2011, month: 12, flag: '군입대', notSchool: ['한성국립대', 'NIT'] }, effect: { set: ['전역'], stress: -8 } },
+    when: { year: 2011, month: 12, flag: '군입대', notFlags: ['전역', '군입대:고졸'], notSchool: ['한성국립대', 'NIT'] }, effect: { set: ['전역'], stress: -8 } },
   // 졸업 직후 진로별 첫 달
   { id: 'w_first_month', title: '학교를 떠난 첫 달',
     text: '학교를 떠나 맞는 첫 달이다. 학생증 대신 신분증을 꺼내는 날이 늘었다. 통장에는 등록금도 과외비도 찍히지 않는다. 월세와 교통비를 처음으로 한 장의 종이에 적어 보았다.',
-    when: { stage: S, from: 201203 },
+    when: { stage: S, test: (s) => s.year * 12 + s.month - 1 <= s.graduateYear * 12 + (s.school?.대학 === 'NIT' ? 7 : 3) },
     choices: [
       { label: '지출을 꼼꼼히 적는다', effect: { stats: { 지능: 1 }, stress: 1 }, result: '식비가 예상보다 컸다. 다음 달 칸에 숫자를 하나 줄여 적었다.' },
       { label: '일단 며칠 쉰다', effect: { stress: -5 }, result: '아침에 알람을 끄고 늦게까지 잤다. 불안은 점심 무렵에야 올라왔다.' },
@@ -1156,9 +1151,9 @@ const life = [
     textOf: (s) => (s.company ? `졸업장을 서랍에 넣고 ${s.company.name ?? '회사'} 사무실로 출근했다. 이제 수업 핑계는 없다. 대표 명함을 새로 찍었다. 학생 대표라는 말이 빠지니 어깨가 조금 무거워졌다.` : '빌린 책상 하나와 노트북이 전부다. 아침에 가장 먼저 통장 잔액을 확인한다. 명함에 적을 이름을 사흘째 고민 중이다.'),
     when: { stage: S, flag: '진로:창업' }, effect: { stress: 2, stats: { 인맥: 1 } } },
   { id: 'w_path_대학원', title: '연구실 첫 출근', text: '연구실 첫 출근 날이다. 지도교수와 일정표를 맞춘다. 학부 때와 달리 질문이 먼저 온다. 실험 노트 첫 장에 날짜를 적었다.',
-    when: { stage: S, flag: '진로:대학원' }, effect: { stats: { 지능: 1 }, stress: 2 } },
+    when: { stage: S, test: (s) => !!s.grad?.on }, effect: { stats: { 지능: 1 }, stress: 2 } },
   { id: 'w_path_프리랜서', title: '프리랜서의 달력', text: '의뢰 일정을 달력에 색으로 나눴다. 출근 시간은 없는데 마감이 매달 온다. 입금일을 빨간 동그라미로 쳐 두었다.',
-    when: { stage: S, flag: '진로:프리랜서' }, effect: { stats: { 인맥: 1 }, stress: 1 } },
+    when: { stage: S, test: (s) => !!s.free?.on }, effect: { stats: { 인맥: 1 }, stress: 1 } },
 
   // 2012~2013
   { id: 'w_2012_07_london', title: '새벽 올림픽', text: '런던 올림픽 경기가 새벽에 열린다. 휴대폰 화면을 이불 속에서 본다. 경기가 끝나자 창밖이 밝아졌다.',
@@ -1305,7 +1300,7 @@ const life = [
   { id: 'w_2023_08_ai', title: '대화형 AI', text: '직장 동료가 대화형 AI 서비스를 써 보라고 한다. 질문 몇 개를 입력해 본다. 답이 그럴듯하게 이어지는 게 신기하면서도 불안하다.',
     when: { stage: S, year: 2023, month: 8 },
     choices: [
-      { label: '업무에 써 본다', effect: { stats: { 지능: 1 } }, result: '초안은 빨리 나왔다. 틀린 부분을 찾는 데 시간이 걸렸다.' },
+      { label: '일에 써 본다', effect: { stats: { 지능: 1 } }, result: '초안은 빨리 나왔다. 틀린 부분을 찾는 데 시간이 걸렸다.' },
       { label: '궁금한 것만 물어본다', effect: { stress: -1 }, result: '요리법을 물었다. 간장 양이 이상해서 직접 맛을 보고 고쳤다.' },
     ] },
   { id: 'w_2023_10_c02_book', title: '신간 코너', who: '한유진',
@@ -1348,6 +1343,24 @@ const life = [
   { id: 'w_2026_06_cup', title: '월드컵 조별리그', text: '월드컵 조별리그 한국전이 열린 밤이다. 마지막 경기에서 한국은 남아공에 졌다. 다들 한숨을 쉬고 치킨 접시를 비웠다. 동네 호프집에서 박수 소리가 잠깐 났다.',
     when: { stage: S, year: 2026, month: 6 }, effect: { stress: 2, stats: { 인맥: 1 } } },
 ];
+
+// 회사에 다니지 않는 사람에게는 같은 날을 집과 동네에서 본 문장으로 보여 준다.
+const NO_OFFICE = {
+  w_2012_09_chuseok: '추석에 부모님 집에 간다. 현관에 신발이 많다. 어머니가 밥은 제때 먹느냐고 묻고, 아버지는 요즘 무슨 일을 하느냐고 묻는다. 둘 다 같은 걱정이다.',
+  w_2015_05_mers: '메르스 확진 소식이 이어진다. 지하철에서 마스크를 쓴 사람이 눈에 띄게 늘었다. 병원 방문을 미루는 사람도 많다. 동네 약국 앞에 손 소독제가 쌓여 있다.',
+  w_2016_04_gym: '건강검진 결과지에 노란 칸이 늘었다. 집으로 가는 길에 헬스장 간판을 올려다본다. 상담 직원이 몇 개월 등록할지 묻는다.',
+  w_2016_09_quake: '경주에서 지진이 났다. 책상 위 컵이 한 번 흔들렸다. 가족에게 안부 문자를 보냈고 답은 금방 왔다. 골목에 나온 사람들이 다들 휴대폰을 보며 서 있었다.',
+  w_2018_07_52h: '주 52시간제가 시행됐다. 저녁 시간대 동네 식당에 손님이 일찍 들어온다. 회사에 다니는 친구가 여섯 시에 만나자는 문자를 처음으로 보냈다.',
+  w_2019_12_delivery: '일을 마치고 배달 앱을 켠다. 한 시간 걸린다는 안내가 뜬다. 현관 앞에서 배달 오토바이 소리가 멈추면 괜히 문을 연다.',
+  w_2022_11_cup: '월드컵 경기가 새벽과 밤에 열린다. 친구들과 단체 대화방에서 응원을 주고받는다. 경기가 끝난 다음 날이면 편의점 계산대에서도 졸린 얼굴로 인사한다.',
+  w_2023_01_mask: '실내 마스크 착용 의무가 풀렸다. 지하철 안에서도 맨얼굴이 늘었다. 단골 가게 사장님의 얼굴을 처음으로 다 보았다. 서로 낯설어서 잠깐 말이 끊겼다.',
+  w_2023_08_ai: '친구가 대화형 AI 서비스를 써 보라고 한다. 질문 몇 개를 입력해 본다. 답이 그럴듯하게 이어지는 게 신기하면서도 불안하다.',
+  w_2024_07_paris: '올림픽 경기를 새벽에 본다. 단체 대화방에 경기 소식이 올라온다. 아침에 만난 사람마다 졸리지만 표정은 밝다.',
+  w_2025_03_fire: '경북 산불 소식이 계속 들려온다. 대피한 사람들 이야기가 뉴스에 이어진다. 주민센터 게시판에 모금 안내가 붙었다.',
+  w_2026_02_olympic: '동계올림픽 경기를 밤늦게 본다. 한국이 메달을 딴 날이면 아침 골목의 인사가 길어진다. 폐막식이 끝난 뒤 휴대폰 알림이 한꺼번에 잠잠해졌다.',
+  w_2026_03_wbc: '야구 국가대표팀이 호주를 꺾고 8강에 올랐다. 시장 골목에서 만난 사람마다 어제 경기 이야기를 한다. 17년 만이라는 말을 여러 번 들었다.',
+};
+for (const e of life) if (NO_OFFICE[e.id]) { const base = e.text; e.textOf = (s) => (s.job?.now ? base : NO_OFFICE[e.id]); }
 
 const clubFairRetry = [clubRetry(SNU, 2009, 3), clubRetry(NIT, 2009, 9)];
 const clubYear2Events = [clubYear2(SNU, 2009, 4), clubYear2(NIT, 2009, 10)];

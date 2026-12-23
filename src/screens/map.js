@@ -14,6 +14,9 @@ import { officeStaff, islandPeople, islandProfile } from '../../data/events_isla
 import { icon } from './icons.js';
 import { timesBar, doMany } from './times.js';
 import { parentsCar } from '../kin.js';
+import { workLabel } from '../rules.js';
+import { canSeek } from '../job.js';
+import { todos as adultTodos } from '../adult.js';
 import { face, heartsEl, mateMark, crowd, nameOf, tagOf, photoOf, PLACE_NAME } from './people.js';
 
 // ───────── 지도 자료 ─────────
@@ -141,12 +144,13 @@ function schoolCard(ctx, s) {
   const card = reportCard(s);
   const [a, b, c, d] = gradeWords(s, card);
   const toggle = () => { cardOpen = !cardOpen; ctx.go('map', ctx.cur.params, { replace: true }); };
+  const seekBtn = st === '대학' && canSeek(s).ok ? h('button', { className: 'btn sun', on: { click: () => ctx.go('job') } }, '취업정보실 가기') : null;
   return h('section', { className: 'panel stack school-card' },
     h('button', { className: 'row between sc-head', 'aria-expanded': String(cardOpen), on: { click: toggle } },
       h('span', { className: 'stack sc-title' },
         h('b', { text: `${cal.school ?? cal.label}` }),
         h('span', { className: 'sub', text: `${cal.vacation ? cal.vacationName : cal.term} · ${a} ${b} · ${c} ${d} · 인지도 ${fameLevel(s)}` })),
-      h('span', { className: 'sc-fold', text: cardOpen ? '접기' : '펼치기' })),
+      h('span', { className: 'sc-fold', text: cardOpen ? '접기' : '펼치기' })), seekBtn,
     cardOpen ? h('div', { className: 'stack' },
       h('div', {}, h('div', { className: 'row between' }, h('span', { className: 'sub', text: `${card.current.term} 공부` }), h('b', { className: 'num', text: `${card.current.percent}%` })),
         h('div', { className: 'meter', role: 'img', 'aria-label': `학기 공부 ${card.current.percent}%` }, h('i', { style: `width:${card.current.percent}%` }))),
@@ -171,6 +175,7 @@ export function todoRows(ctx, s) {
     else if (t === '약속 있음') rows.push({ tag: '약속', title: s.promises.map((p) => nameOf(p.id)).join(', ') + '과 약속', go: () => ctx.go('people') });
   }
   for (const c of contestState(s).todos) rows.push({ tag: '대회', title: c.title, done: c.done, go: () => ctx.go('account') });
+  for (const t of adultTodos(s)) rows.push({ ...t, go: () => ctx.go(t.screen ?? 'job', t.params ?? {}) });
   const el = ELECTION[stageOf(s)];
   if (el && YM(s) === el[0] - 1) rows.push({ tag: '선거', title: `다음 달 ${el[1]}` });
   return rows;
@@ -199,10 +204,12 @@ export function todoPanel(ctx, s, close) {
 }
 
 // ───────── 지도 ─────────
+// 내 회사를 운영하면 회사 화면, 아니면 일 화면(직장·구직·연구실·작업실)
+export const workScreen = (s) => (s.company && !s.job?.now && !inArmy(s) ? 'company' : 'job');
 function lockReason(s) {
   const st = stageOf(s);
   if (inArmy(s)) return '복무 중에는 학교에 없다. 전역하면 다시 돌아온다.';
-  if (st === '사회인') return '학교를 졸업했다. 지금은 회사와 동네에서 지낸다.';
+  if (st === '사회인') return '학교를 졸업했다. 지금은 일터와 동네에서 지낸다.';
   if (!enrolled(s)) return st === '대학' && s.school?.대학 === 'NIT' ? '2008년 9월에 입학한다. 그때까지는 동네에서 지낸다.' : '지금은 학교에 다니지 않는다.';
   return null;
 }
@@ -235,7 +242,7 @@ function townMap(ctx, s, stories, people) {
     if (p.id === 'school') {
       const list = SCHOOL_SPOTS.flatMap((k) => people[k] ?? []);
       const n = stories.filter((t) => SCHOOL_SPOTS.includes(t.place)).length;
-      if (st === '사회인') return pinButton({ ctx, s, x, y, label: '회사', ids: [], stories: 0, go: () => ctx.go('company') });
+      if (st === '사회인' || inArmy(s)) return pinButton({ ctx, s, x, y, label: workLabel(s), ids: [], stories: 0, go: () => ctx.go(workScreen(s)) });
       return pinButton({ ctx, s, x, y, label: calendar(s).school ?? calendar(s).label, ids: list, stories: n, lock: !!lock, why: lock, go: () => ctx.go('map', { view: 'school' }, { replace: true }) });
     }
     return pinButton({ ctx, s, x, y, label: p.name, ids: people[p.id] ?? [], stories: stories.filter((t) => t.place === p.id).length, lock: !p.open, why: placeWhy(s, p.id, all), go: () => ctx.go('place', { id: p.id }) });
@@ -288,7 +295,7 @@ function renderMap(ctx, params = {}) {
   const st = stageOf(s);
   const cal = calendar(s);
   const peek = params.peek ?? null;
-  const schoolLabel = st === '사회인' ? '회사' : cal.label;
+  const schoolLabel = st === '사회인' ? workLabel(s) : cal.label;
   const setView = (v, extra = {}) => ctx.go('map', { view: v, ...extra }, { replace: true });
   const cur = LADDER.findIndex(([k]) => k === st);
   return h('div', { className: 'mapscreen stack' },
@@ -297,7 +304,7 @@ function renderMap(ctx, params = {}) {
     h('div', { className: 'tabs map-tabs' },
       h('button', { 'aria-pressed': String(view === 'town'), text: '동네', on: { click: () => setView('town') } }),
       st === '사회인'
-        ? h('button', { text: '회사', on: { click: () => ctx.go('company') } })
+        ? h('button', { text: workLabel(s), on: { click: () => ctx.go(workScreen(s)) } })
         : h('button', { 'aria-pressed': String(view === 'school'), className: lockReason(s) ? 'tab-lock' : '', text: schoolLabel, on: { click: () => setView('school') } }),
       hasSeoul ? h('button', { 'aria-pressed': String(view === 'seoul'), text: seoulStories ? `서울 ${seoulStories}` : '서울', on: { click: () => setView('seoul') } }) : null),
     view === 'school' ? h('div', { className: 'ladder', role: 'group', 'aria-label': '시기별 학교' }, LADDER.map(([k, label], i) => {
@@ -317,7 +324,7 @@ const PLACE_TINT = { other: ['--rose', '--line'], home: ['--sun', '--bg2'], park
 const placeBg = (id) => { const [a, b] = PLACE_TINT[id] ?? ['--sky', '--bg2']; return `linear-gradient(180deg,color-mix(in srgb,var(${a}) 30%,var(--bg2)),var(${b}))`; };
 // 활동 결과는 알림으로 띄운다(사용자 지시 2026-11-12: 사람 카드와 할 일 사이에 칸이 생겨 버튼이 밀리지 않게).
 const flexTabs = {}; // 장소별로 고른 갈래
-function actionRow(ctx, s, a, placeId) {
+export function actionRow(ctx, s, a, placeId) {
   const chips = [];
   if (!a.route) chips.push(h('span', { className: 'chip num', text: a.free ? '칸을 쓰지 않음' : '칸 1' }));
   if (a.cost) chips.push(h('span', { className: 'chip num', text: won(a.cost) }));
@@ -325,6 +332,7 @@ function actionRow(ctx, s, a, placeId) {
   if (a.route) chips.push(h('span', { className: 'chip', text: '화면 이동' }));
   const fx = effectText(previewAction(s, a.id) ?? {});
   if (fx) chips.push(h('span', { className: 'chip num', text: fx }));
+  for (const g of a.gives ?? []) chips.push(h('span', { className: 'chip a-gives', text: /원$/.test(g) ? g : `${g} ↑` }));
   const said = (r) => { const t = effectText(r.effects); return t ? `${r.text} (${t})` : r.text; };
   const run = () => {
     if (a.id === 'ab_status') { abroadSheet(ctx, s); return; }
@@ -333,7 +341,7 @@ function actionRow(ctx, s, a, placeId) {
     const r = doMany(s, a.id);
     if (!r.ok) { ctx.toast(r.why); return; }
     if (r.route) {
-      if (r.route.tab === '회사') ctx.go('company');
+      if (r.route.tab === '회사') ctx.go(workScreen(s));
       else if (r.route.tab === '마음') ctx.go('crush');
       else ctx.go('love', { way: r.route.way });
       return;

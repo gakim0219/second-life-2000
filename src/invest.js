@@ -160,12 +160,12 @@ export function init(s) {
   for (const k of Object.keys(d)) if (p[k] === undefined) p[k] = d[k];
   return p;
 }
-const emptyStats = (year, start = null) => ({ year, start, track: [], realized: { 국내: 0, 해외: 0, 코인: 0, 부동산: 0, 기타: 0 }, dividends: 0, interest: 0, rent: 0, gifts: 0, prizes: 0, settled: 0, loanInterest: 0, taxes: 0, fees: 0, largeGain: 0, largeShort: 0, overseasGain: 0, derivGain: 0, houseTax: 0, finGross: 0, biggestTrade: null, biggestDividend: null });
+const emptyStats = (year, start = null) => ({ year, start, track: [], realized: { 국내: 0, 해외: 0, 코인: 0, 부동산: 0, 기타: 0 }, dividends: 0, interest: 0, rent: 0, gifts: 0, prizes: 0, settled: 0, salary: 0, freelance: 0, loanInterest: 0, taxes: 0, fees: 0, largeGain: 0, largeShort: 0, overseasGain: 0, derivGain: 0, houseTax: 0, finGross: 0, biggestTrade: null, biggestDividend: null });
 function statsOf(s) { const p = init(s); return (p.yearStats ??= emptyStats(s.year)); }
 // 돈이 들고 날 때 이달 내역과 올해 집계에 함께 적는다. key는 yearStats 칸 이름(없으면 내역만).
 export function addMoney(s, label, amount, key = null) {
   const p = init(s); amount = won(amount); s.cash += amount;
-  note(p, label, amount); if (key) statsOf(s)[key] += Math.abs(amount);
+  note(p, label, amount); if (key) { const y = statsOf(s); y[key] = (y[key] ?? 0) + Math.abs(amount); }
   return amount;
 }
 const note = (p, label, amount) => { if (amount) p.ledger.push({ label, amount }); };

@@ -114,10 +114,18 @@ export const ACTIVITIES = Object.keys(OPEN);
 export const isOpen = (name, stage) => OPEN[name](stage);
 
 export const LABEL = {
-  '과외 알바': { 초등: '부모님 가게 돕기', 중학: '부모님 가게 돕기', 고등: '알바', 대학: '과외', 사회인: '프리랜서' },
+  '과외 알바': { 초등: '부모님 가게 돕기', 중학: '부모님 가게 돕기', 고등: '알바', 대학: '과외', 사회인: '부업' },
   학교: { 초등: '학교', 중학: '학교', 고등: '학교', 대학: '캠퍼스', 사회인: '회사' },
 };
 export const labelOf = (name, stage) => LABEL[name]?.[stage] ?? name;
+// 어른이 된 뒤 '학교' 자리의 이름. 지금 하는 일에 따라 바뀐다.
+export const workLabel = (s) => (s.flags?.군입대 && !s.flags.전역 ? '부대' : s.job?.now ? '회사' : s.grad?.on ? '연구실' : s.free?.on ? '작업실' : s.company ? '회사' : '일자리');
+// 그 달의 법정 최저시급(최저임금위원회 연도별 결정현황). [적용 시작 YYYYMM, 원]
+const MIN_WAGE = [[200309, 2510], [200409, 2840], [200509, 3100], [200701, 3480], [200801, 3770], [200901, 4000], [201001, 4110], [201101, 4320], [201201, 4580], [201301, 4860], [201401, 5210], [201501, 5580], [201601, 6030], [201701, 6470], [201801, 7530], [201901, 8350], [202001, 8590], [202101, 8720], [202201, 9160], [202301, 9620], [202401, 9860], [202501, 10030], [202601, 10320]];
+export const minWage = (s) => { const t = s.year * 100 + s.month; return (MIN_WAGE.findLast(([from]) => from <= t) ?? MIN_WAGE[0])[1]; };
+// 고교·대학 시급 알바는 한 칸에 스무 시간 일한 값이다.
+export const JOB_HOURS = 20;
+export const jobPay = (s) => minWage(s) * JOB_HOURS;
 export const PAY = { 초등: 5000, 중학: 10000, 고등: 60000, 대학: 250000, 사회인: 800000 };
 export const STRESS_MAX = 100;
 // 피곤함(s.stress) 변화의 공통 입구. 늘어나는 쪽만 체력 구간 배율을 받고, 줄어드는 쪽은 그대로 줄어든다.

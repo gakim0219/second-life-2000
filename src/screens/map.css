@@ -67,12 +67,6 @@
 .tale.later{background:#1b2331;color:var(--on2);border:1px dashed var(--line2)}
 .tale-main{display:grid;min-width:0;flex:1}.tale-main b{overflow-wrap:anywhere;font-size:13.5px}.tale-main .small{color:#c5b797;font-size:.74rem}
 .place-result{line-height:1.7;border-left:3px solid var(--gold);animation:rise .24s ease-out both}
-.act{display:grid;gap:4px;width:100%;min-height:56px;padding:11px 14px;border-radius:13px;background:#202938;border:1px solid var(--line);text-align:left;transition:background .15s,border-color .15s}
-.act:not(:disabled):hover{background:#293344;border-color:#646d7e}.act:disabled{opacity:.6;cursor:not-allowed}
-.act.has-ico{grid-template-columns:46px minmax(0,1fr);column-gap:12px;align-items:center}.act.has-ico>:not(.act-ico){grid-column:2}
-.act-ico{grid-row:1/span 3;width:46px;height:46px;display:grid;place-items:center;border-radius:13px;font-size:25px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;background:#2a3446;border:1px solid var(--line)}
-.act.mid .act-ico{background:linear-gradient(145deg,#3b4a62,#28344a);border-color:#8fa3bd80}.act.top .act-ico{background:linear-gradient(145deg,#6a5428,#33280f);border-color:#f5d99d}.act.top .act-name{color:#f5d99d}
-.act-name{font-weight:600;font-size:13.5px}.act-name .ico-lock{margin-right:.3em}.act-chips{gap:4px}.act-why{justify-self:start;white-space:normal;border-radius:10px}
 
 .el-row{display:grid;grid-template-columns:minmax(0,8.5em) 1fr 3em;align-items:center;gap:8px;font-size:.88rem}.el-name{overflow-wrap:anywhere;line-height:1.3}.el-row.me .el-name{font-weight:700}.el-row>.num{text-align:right}.el-bar{display:block;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden}.el-bar i{display:block;height:100%;border-radius:99px;background:var(--line)}.el-row.me .el-bar i{background:var(--coral)}
 .el-spots .btn{display:flex;align-items:center;gap:8px;text-align:left}.el-spots .chip{flex:none}

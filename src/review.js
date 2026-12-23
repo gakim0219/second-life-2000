@@ -208,7 +208,7 @@ export function yearReview(s, year = null) {
   const { close, stats: t, bill } = a, prev = t.start ?? t.track[0] ?? 0, change = close.netWorth - prev;
   const held = close.holdings.filter((h) => h.cost > 0 && h.status !== '상장폐지').map((h) => ({ id: h.id, name: h.name, ret: h.ret })).sort((p, q) => q.ret - p.ret);
   const realized = Object.values(t.realized).reduce((x, v) => x + v, 0);
-  const earned = { 실현손익: realized, 배당: t.dividends, 이자: t.interest, 월세: t.rent, 용돈: t.gifts, 상금: t.prizes, 정산금: t.settled };
+  const earned = { 월급: t.salary ?? 0, 작업비: t.freelance ?? 0, 실현손익: realized, 배당: t.dividends, 이자: t.interest, 월세: t.rent, 용돈: t.gifts, 상금: t.prizes, 정산금: t.settled };
   const award = (s.contestAwards ?? []).find((c) => c.year === y && c.rank !== 'participation');
   const highlights = [];
   if (award) highlights.push(`모의투자 대회 ${award.rankName} (수익률 ${award.returnPct >= 0 ? '+' : ''}${award.returnPct}%)`);

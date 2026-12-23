@@ -83,7 +83,7 @@ export function writeEssay(s) {
   const a = A(s); a.essay = grow(a.essay, 14 + Math.min(6, s.stats.매력 / 30));
   return a.essay >= 80 ? '에세이를 처음부터 다시 읽었다. 이제 고칠 곳보다 남기고 싶은 문장이 더 많다.' : '에세이를 한 문단 고쳤다. 앞으로 일어날 일은 쓸 수 없어서, 지금까지 겪은 일만 골라 적었다.';
 }
-const EC = [['IOI금메달', 40], ['IOI은메달', 34], ['IOI동메달', 28], ['IOI출전', 20], ['코딩입상', 14], ['수상', 18], ['입상', 8], ['hs_won', 18], ['hs_vice_won', 10], ['fes_hit', 6], ['탐구과제', 8]];
+const EC = [['IOI금메달', 40], ['IOI은메달', 34], ['IOI동메달', 28], ['IOI출전', 20], ['코딩입상', 14], ['수상', 18], ['입상', 8], ['hs_won', 18], ['hs_vice_won', 10], ['fes_hit', 6], ['탐구과제', 8], ['연구과제', 10], ['기능입상', 8]];
 export function ecOf(s) {
   const a = A(s) ?? {}; let v = 0;
   for (const [f, n] of EC) if (s.flags[f]) v += n;

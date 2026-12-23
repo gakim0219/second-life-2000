@@ -1,6 +1,8 @@
 // 엔딩. 순수 함수. 근거: design/17_엔딩.md. 점수·순위는 두지 않는다.
 import { krNum } from './num.js';
 import { tierOf } from './rules.js';
+import { jobLine, yearsText } from './job.js';
+import { repWord } from './free.js';
 
 export const WEALTH = [
   { key: '평범', label: '평범', from: -Infinity },
@@ -23,12 +25,16 @@ export const MAIN_ENDINGS = [
   { no: 5, id: 'dynasty', name: '재벌가의 사람', text: '만찬장의 긴 식탁 끝에 앉아 있습니다.' },
   { no: 6, id: 'exit', name: '성공한 매각', text: '회사를 넘기고 다음 일을 천천히 고민합니다.' },
   { no: 7, id: 'hidden-rich', name: '숨은 부자', text: '아무도 모르는 부자입니다. 동네는 평범합니다.' },
-  { no: 8, id: 'family', name: '다복한 집', text: '명절 거실이 시끄럽습니다.' },
-  { no: 9, id: 'my-way', name: '나의 방식대로', text: '자유로운 일상과 오랜 친구들이 곁에 있습니다.' },
-  { no: 10, id: 'first-love', name: '첫사랑', text: '교문 앞에서 찍은 사진이 책상에 있습니다.' },
-  { no: 11, id: 'star', name: '스타의 곁', text: '시상식 객석에서 박수를 칩니다.' },
-  { no: 12, id: 'calm', name: '평범한 행복', text: '저녁 산책을 합니다.' },
-  { no: 13, id: 'regret', name: '또 후회', text: '"다시 돌아가면" 하고 중얼거립니다.' },
+  { no: 8, id: 'executive', name: '임원실', text: '창가 자리에 이름이 적힌 명패가 있습니다. 신입 때 쓰던 볼펜을 아직 씁니다.' },
+  { no: 9, id: 'scholar', name: '불 켜진 연구실', text: '복도 끝 방에 늦게까지 불이 켜져 있습니다. 논문 첫 장에 제 이름이 있습니다.' },
+  { no: 10, id: 'own-name', name: '이름으로 일하는 사람', text: '명함에 회사 이름이 없습니다. 그래도 먼저 전화가 옵니다.' },
+  { no: 11, id: 'family', name: '다복한 집', text: '명절 거실이 시끄럽습니다.' },
+  { no: 12, id: 'my-way', name: '나의 방식대로', text: '자유로운 일상과 오랜 친구들이 곁에 있습니다.' },
+  { no: 13, id: 'first-love', name: '첫사랑', text: '교문 앞에서 찍은 사진이 책상에 있습니다.' },
+  { no: 14, id: 'star', name: '스타의 곁', text: '시상식 객석에서 박수를 칩니다.' },
+  { no: 15, id: 'long-work', name: '오래 다닌 길', text: '출근길 가로수가 몇 번 물들었는지 셀 수 있습니다. 후배들이 길을 물으러 옵니다.' },
+  { no: 16, id: 'calm', name: '평범한 행복', text: '저녁 산책을 합니다.' },
+  { no: 17, id: 'regret', name: '또 후회', text: '"다시 돌아가면" 하고 중얼거립니다.' },
 ];
 export const HIDDEN_ENDINGS = [
   { id: 'confession', name: '고백', text: '회귀했다는 사실을 털어놓습니다.' },
@@ -48,6 +54,8 @@ export const BOND_CARD = 15; // 동창 에필로그에 나오는 사이
 export const HELP_MIN = 5; // 아무도 망하지 않은 길: 도운 동창 수
 export const BIG_SALE = 1e10; // 큰돈 매각 기준(100억)
 export const BURNOUT_STRESS = 90; // 스트레스 최고 구간
+export const BURNOUT_MONTHS = 4; // 마지막 열두 달 가운데 번아웃이 온 달
+export const WORLD_NET = 4e12; // 5단계 회사 가운데 '세계의 이름'과 '그룹 회장'을 가르는 순자산
 
 // 회귀 장면 플래그. family.js 장면이 세우고, 전부 모이면 syncFlags가 회귀장면_모두를 세운다.
 export const REGRESSION_SCENES = ['회귀:스무살', '회귀:가게앞', '회귀:2020', '회귀:말할뻔', '회귀:기억끝'];
@@ -141,6 +149,16 @@ function peopleLevel(s, co) {
   return { level: Math.min(5, lv), friends };
 }
 
+const sinceText = (s, since) => { const m = s.year * 12 + s.month - 1 - since; return m > 0 ? `${yearsText(m)}째` : '이번 달부터'; };
+// 내 회사가 없을 때 '회사' 축에 쓰는 말: 다니는 곳, 연구실, 작업실
+function workText(s) {
+  const n = s.job?.now;
+  if (n) return `${jobLine(s)}. ${sinceText(s, n.since)} 다닙니다.`;
+  if (s.grad?.on) return `대학원 ${s.grad.deg} 과정에 있습니다.`;
+  if (s.free?.on) return `${s.free.field} 프리랜서입니다. ${repWord(s.free.rep)}으로 통합니다.`;
+  return '회사는 없습니다.';
+}
+
 // 결산 5축
 export function settle(s, netWorthValue, companyInfo) {
   const co = normCompany(s, companyInfo);
@@ -151,7 +169,7 @@ export function settle(s, netWorthValue, companyInfo) {
   const pl = peopleLevel(s, co);
   const hp = tierOf(s.stats.체력);
   const company = co.sold ? (co.soldBig ? '회사를 큰돈에 넘겼습니다.' : '회사를 넘겼습니다.')
-    : co.stage >= 5 ? '회사는 5단계에 닿았습니다.' : co.stage > 0 ? `회사는 ${co.stage}단계입니다.${co.listed ? ' 상장했습니다.' : ''}${co.rep ? ` 평판은 ${co.rep}입니다.` : ''}` : '회사는 없습니다.';
+    : co.stage >= 5 ? '회사는 5단계에 닿았습니다.' : co.stage > 0 ? `회사는 ${co.stage}단계입니다.${co.listed ? ' 상장했습니다.' : ''}${co.rep ? ` 평판은 ${co.rep}입니다.` : ''}` : workText(s);
   return {
     부: { value: netWorthValue, tier: wt.label, index: wt.index },
     회사: { stage: stageNow(co), text: company },
@@ -172,19 +190,24 @@ function mainOf(s, net, co, debt) {
   const kids = kidCount(s);
   const par = s.bonds?.부모님 ?? 50;
   const { level } = peopleLevel(s, co);
-  const stage = stageNow(co);
+  const stage = stageNow(co), job = s.job?.now ?? null;
+  const years = Math.max(job ? s.year * 12 + s.month - 1 - job.since : 0, ...(s.job?.past ?? []).map((p) => p.to - p.from)); // 한 회사에서 가장 오래 일한 달
   const cond = [
     net < 0,
-    tierOf(s.stats.체력) === 1 && s.stress >= BURNOUT_STRESS,
-    net >= 1e12 && stage === 5,
+    (tierOf(s.stats.체력) === 1 && s.stress >= BURNOUT_STRESS) || (s.burnt ?? []).filter((m) => m > s.year * 12 + s.month - 13).length >= BURNOUT_MONTHS,
+    net >= WORLD_NET && stage === 5,
     stage === 5 || (stage === 4 && co.second),
     sp?.집안등급 === '재벌',
     co.soldBig,
     net >= 1e10 && !co.has,
+    job?.rank === 5,
+    (s.grad?.degrees ?? []).includes('박사') && (['교수', '연구개발'].includes(job?.dept) || (s.grad?.papers ?? 0) >= 4),
+    !!s.free?.on && s.free.rep >= 80,
     !!sp && kids > 0 && par >= GOOD,
-    !sp && net >= 1e9 && level >= 4,
+    !sp && net >= 1e9 && level >= 4 && !(job && years >= 120), // 한 회사를 열 해 넘게 다니는 사람은 '오래 다닌 길'
     !!sp && ['동창', '학교'].includes(sp.쓰임 ?? sp.from),
     !!sp && sp.쓰임 === '유명인',
+    debt === 0 && years >= 120,
     debt === 0,
     true,
   ];
@@ -218,6 +241,13 @@ function epilogue(s, net, co, opts) {
     cards.push({ kind: '가족', who: sp.이름, text: (sp.사이 ?? 0) >= GOOD ? `${sp.이름}과(와) 저녁을 같이 먹는 날이 많습니다.` : `${sp.이름}과(와) 사이에 거리가 있습니다.` });
     for (const c of [...(sp.자녀 ?? []), ...(s.family?.이전자녀 ?? [])]) cards.push({ kind: '가족', who: c.이름, text: `${c.이름}은(는) ${Math.max(0, s.year - c.태어남.year)}살입니다.` });
   }
+  // 일: 지금 하는 일과 가장 오래 다닌 곳
+  const work = s.job?.now, past = [...(s.job?.past ?? [])].sort((a, b) => (b.to - b.from) - (a.to - a.from))[0];
+  if (work) cards.push({ kind: '일', label: work.name, text: `${jobLine(s)}. ${sinceText(s, work.since)} 다니고 있습니다.` });
+  else if (s.grad?.on) cards.push({ kind: '일', label: '연구실', text: `대학원 ${s.grad.deg} 과정에서 논문을 쓰고 있습니다.` });
+  else if (s.free?.on) cards.push({ kind: '일', label: '작업실', text: `${s.free.field} 일을 하는 프리랜서입니다. 끝낸 일이 ${s.free.done}개입니다.` });
+  if (past && past.to - past.from >= 24) cards.push({ kind: '일', label: past.name, text: `${past.name}에서 ${yearsText(past.to - past.from)}을 일했습니다.` });
+  if (s.grad?.degrees?.length) cards.push({ kind: '일', label: '학위', text: `${s.grad.degrees.at(-1)} 학위를 받았고 논문 ${s.grad.papers}편이 실렸습니다.` });
   const skip = new Set(['부모님', '미영', s.partner?.id]);
   const staffIds = new Set(co.staff.map((x) => (typeof x === 'object' ? x.id : x)));
   Object.entries(s.bonds ?? {})

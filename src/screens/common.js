@@ -18,6 +18,10 @@ import { cashierRound, doShop, canAction } from '../activities.js';
 import * as love from '../love.js';
 import * as network from '../network.js';
 import { yearReview } from '../review.js';
+import { isRemote } from '../job.js';
+import { hireById } from '../company.js';
+import { todos as adultTodos } from '../adult.js';
+import { companyById } from '../../data/companies.js';
 
 // ---------- 달 넘김 흐름 ----------
 // 저장되지 않는 차례표. 이벤트 큐는 s.queue에 있으므로 다시 불러와도 홈에서 이어진다.
@@ -57,7 +61,7 @@ export function askNext(ctx) {
   if (ctx.s.queue.length) { deferScenes(false); ctx.toast('미룬 이야기를 먼저 봅니다.'); resumeFlow(ctx); return; }
   if (billOf(ctx.s)) { ctx.go('tax'); return; }
   const soon = forecast(ctx.s);
-  const warn = [...(soon?.short ? [`다음 달 ${soon.title} ${won(soon.total)}이 나옵니다. 현금과 예금으로는 ${won(soon.short)} 모자랍니다.`] : []), ...(projectPending(ctx.s) ? [`탐구 과제를 아직 다 하지 않았습니다(기록장 ${projectStatus(ctx.s).count}/${projectStatus(ctx.s).total}장). 방학 동안 과학실에서 기록을 채워야 합니다.`] : []), ...(examPending(ctx.s) ? [`이번 달 ${examOf(ctx.s)}을 아직 보지 않았습니다. 넘기면 지금 공부한 만큼으로 치릅니다.`] : []), ...(contestState(ctx.s).warnings ?? [])];
+  const warn = [...(soon?.short ? [`다음 달 ${soon.title} ${won(soon.total)}이 나옵니다. 현금과 예금으로는 ${won(soon.short)} 모자랍니다.`] : []), ...(projectPending(ctx.s) ? [`탐구 과제를 아직 다 하지 않았습니다(기록장 ${projectStatus(ctx.s).count}/${projectStatus(ctx.s).total}장). 방학 동안 과학실에서 기록을 채워야 합니다.`] : []), ...(examPending(ctx.s) ? [`이번 달 ${examOf(ctx.s)}을 아직 보지 않았습니다. 넘기면 지금 공부한 만큼으로 치릅니다.`] : []), ...(contestState(ctx.s).warnings ?? []), ...adultTodos(ctx.s).map((t) => t.warn).filter(Boolean)];
   if (!warn.length) { monthFlow(ctx); return; }
   ctx.sheet((close) => h('div', { className: 'stack' },
     h('h2', { text: '달을 넘기기 전에' }),
@@ -200,7 +204,25 @@ function homeBgs(s) {
 }
 const homeList = (s) => [...homeBgs(s), SEASON_FILE[seasonOf(s.month)], 'home', 'home-winter'];
 // 부모님이 찻집을 하시면 학생 때 일터(부모님 가게)는 찻집 그림이다.
-const workList = (s) => (stageOf(s) === '사회인' ? ['office1', 'wk-office'] : s.flags?.부모_찻집 ? ['tea-inside', 'tea-open', 'store'] : ['store']);
+// 일하는 곳의 그림. at: desk 내 자리, meeting 회의실, pantry 탕비실, lobby 로비. 부서와 처지에 따라 자리가 달라진다.
+const DESK_BG = { 조리: 'work-kitchen', 미용: 'work-salon', 패션: 'sl-studio', '생산·품질': 'work-factory', '물류·구매': 'work-factory', 연구개발: 'grad-lab', 교수: 'ts-class', 행정: 'job-center' };
+const LOBBY_BG = { 조리: 'restaurant', 미용: 'work-salon', 패션: 'sl-studio', '생산·품질': 'work-factory', 교수: 'un-yard' };
+const DESK_OF = { 외식: 'diner', 미용: 'work-salon', 금융: 'bank' }; // CS·운영이 손님을 맞는 자리
+// 내 회사의 방. 작을 때(3단계까지)는 업종마다 다르고, 커지면 큰 사무실이 된다.
+const CO_BG = { '외식 프랜차이즈': 'co-food', '뷰티·커머스': 'co-beauty', 게임회사: 'co-game', 'IT 플랫폼': 'co-platform', 연예기획사: 'co-ent', 투자자문사: 'co-fund' };
+export const companyRoom = (c) => (c?.stage >= 4 ? ['office2', 'work-office', 'office1'] : [CO_BG[c?.industry] ?? 'biz-room', 'biz-room', 'office1']);
+export function workRoom(s, at = 'desk') {
+  const n = s.job?.now;
+  if (n) {
+    if (at === 'desk') return [isRemote(s) ? 'work-remote' : DESK_BG[n.dept] ?? (n.tone === '야근' ? 'work-night' : 'work-office'), 'work-office', 'office1'];
+    return at === 'lobby' ? [n.dept === '조리' && n.tier <= 2 ? 'diner' : LOBBY_BG[n.dept] ?? (n.dept === 'CS·운영' ? DESK_OF[companyById(n.co)?.field] : null) ?? 'work-lobby', 'work-lobby', 'office1'] : [at === 'meeting' && isRemote(s) ? 'work-remote' : `work-${at}`, 'work-office', 'office1'];
+  }
+  if (s.grad?.on) return at === 'meeting' ? ['grad-talk', 'grad-lab'] : at === 'lobby' ? ['ts-class', 'un-classroom'] : ['grad-lab'];
+  if (s.free?.on) return at === 'meeting' ? ['cafe', 'free-studio'] : ['free-studio', 'home-apt'];
+  if (s.company) return companyRoom(s.company);
+  return ['job-center', 'office1'];
+}
+const workList = (s) => (stageOf(s) === '사회인' ? [...workRoom(s), 'wk-office'] : s.flags?.부모_찻집 ? ['tea-inside', 'tea-open', 'store'] : ['store']);
 const hallList = (p) => ['stage', ROOM.office[p]];
 // 키 -> 파일 후보 표. 키는 화면이 부르는 이름(지도, place_<id>, scene_<id>, 회사 사무실, 옛 장소 이름)이다.
 // 고등학교마다 다른 교내 지도(사용자 지시 2026-11-16). 한빛사립고는 map-high를 그대로 쓴다.
@@ -209,6 +231,10 @@ const HI_MAP = { 푸른여고: 'map-high-girls', 한빛과학고: 'map-high-scie
 const HI_SFX = { 푸른여고: 'girls', 한빛과학고: 'science', 새길특성화고: 'voc' };
 const UN_MAP = { NIT: 'map-university-mit', 태산대: 'map-university-hanbit', 신라전문대: 'map-university-saegil' };
 setBgAlias((k) => { const s = appCtx.s, sfx = s && stageOf(s) === '고등' ? HI_SFX[s.school?.고등] : null; return sfx && k.startsWith('hi-') ? [`${k}-${sfx}`, k] : [k]; });
+// 태산대와 신라전문대는 마당과 강의실 그림이 따로 있다. 신라전문대 특별실은 전공 실습실이다.
+const UN_ROOM = { 태산대: { yard: ['ts-yard'], classroom: ['ts-class'] }, 신라전문대: { yard: ['sl-yard'], classroom: ['sl-kitchen'], lab: ['sl-kitchen'] } };
+const MAJOR_ROOM = { '전공:조리': 'sl-kitchen', '전공:미용': 'sl-beauty', '전공:패션': 'sl-studio', '전공:디자인': 'sl-studio' };
+const uniRoom = (s, uni, k) => (s.school?.대학 === '신라전문대' && k !== 'yard' ? [Object.keys(MAJOR_ROOM).filter((f) => s.flags?.[f]).map((f) => MAJOR_ROOM[f])[0] ?? uni[k]?.[0]].filter(Boolean) : uni[k] ?? []);
 // 동네 지도. 가족이 아파트로 옮겼으면 집 자리가 아파트인 그림을 먼저 찾는다(사용자 지시 2026-11-16).
 function townMaps(s, seoulNext) {
   const base = s && stageOf(s) === '고등' ? [...(seoulNext ? ['map-town-hi-seoul'] : []), 'map-town-hi', 'map-town'] : ['map-town'];
@@ -216,7 +242,7 @@ function townMaps(s, seoulNext) {
 }
 function bgListFor(s, key) {
   const p = s ? PRE[stageOf(s)] : 'el';
-  const hiMap = HI_MAP[s?.school?.고등], unMap = UN_MAP[s?.school?.대학];
+  const hiMap = HI_MAP[s?.school?.고등], unMap = UN_MAP[s?.school?.대학], uni = s && stageOf(s) === '대학' ? UN_ROOM[s.school?.대학] ?? {} : {}, grown = s && stageOf(s) === '사회인';
   const seoulNext = s && otherSchool(s) === '한빛사립고'; // 이웃 학교가 한빛사립고일 때(여학생)
   const fixed = {
     map_town: townMaps(s, seoulNext), map_seoul: ['map-seoul'], map_e: ['map-elementary'], map_m: ['map-middle'], map_h: hiMap ? [hiMap, 'map-high'] : ['map-high'], map_u: unMap ? [unMap, 'map-university'] : ['map-university'],
@@ -231,10 +257,10 @@ function bgListFor(s, key) {
   if (!s) return [key];
   const place = key.replace(/^(place|scene)_/, ''), scene = key.startsWith('scene_');
   const byPlace = {
-    home: homeList(s), school: [ROOM.yard[p]],
-    park: ['park', ROOM.yard[p]], work: workList(s), shop: [ROOM.shop[p], 'store'],
+    home: homeList(s), school: [...uniRoom(s, uni, 'yard'), ROOM.yard[p]],
+    park: grown ? ['town-river', 'park', ROOM.yard[p]] : ['park', ROOM.yard[p]], work: workList(s), shop: [ROOM.shop[p], 'store'],
     hill: ['isl-lobby', 'isl-office', 'office1'], other: seoulNext ? ['other-school-seoul', 'other-school'] : ['other-school'], cafe: ['cafe', 'un-club', 'store'], town: ['restaurant', 'lounge', 'moment-up', 'store'],
-    classroom: [ROOM.classroom[p]], lab: [ROOM.lab[p]], hall: scene ? hallList(p) : [ROOM.office[p]], ground: [ROOM.yard[p]], office: [ROOM.office[p]], library: [ROOM.library[p]],
+    classroom: [...uniRoom(s, uni, 'classroom'), ROOM.classroom[p]], lab: [...uniRoom(s, uni, 'lab'), ROOM.lab[p]], hall: scene ? hallList(p) : [ROOM.office[p]], ground: [...uniRoom(s, uni, 'yard'), ROOM.yard[p]], office: [ROOM.office[p]], library: [ROOM.library[p]],
   };
   if (key === 'scene' || key === 'home') return homeList(s);
   return [key, ...(byPlace[place] ?? [])];
@@ -244,21 +270,38 @@ setBgTable((key) => bgListFor(appCtx.s, key));
 const EVENT_BG = [
   [/설날|세배/, () => ['ev-seollal', 'home-winter']], [/추석|송편/, () => ['ev-chuseok', 'home-autumn']], [/크리스마스|성탄/, () => ['ev-christmas', 'home-winter']],
   [/운동회|체육대회|계주|이어달리기|달리기/, (p) => ['ev-sports', ROOM.yard[p]]], [/입학|새 학교|첫날|개강/, (p) => ['ev-entrance', ROOM.classroom[p]]], [/졸업/, (p) => ['ev-graduation', ROOM.yard[p]]],
-  [/결혼|청혼|웨딩/, () => ['wedding', 'ev-graduation', 'home-apt']], [/입대|군대|복무|훈련소|전역|휴가 나온/, () => ['army', 'hi-yard']], [/NIT/, () => ['mit', 'un-yard']],
+  [/결혼|청혼|웨딩/, () => ['wedding', 'ev-graduation', 'home-apt']], [/입대|군대|복무|훈련소|전역|휴가 나온/, (p, s) => [...armyRoom(s), 'army', 'hi-yard']], [/면접/, () => ['job-interview', 'office1']], [/병원|검진|입원|수술/, () => ['town-hospital']], [/NIT/, () => ['mit', 'un-yard']],
   [/골프/, () => ['golf', 'un-yard']], [/전시|미술관|갤러리/, () => ['gallery', 'un-club']], [/요트|마리나/, () => ['marina', 'moment-up']], [/무대|공연|콘서트|축제|학예회/, (p) => ['stage', ROOM.lab[p]]],
 ];
 const WORD_BG = [
+  [/병원|응급실|진료/, () => ['town-hospital']], [/한강|강변|러닝/, () => ['town-river', 'park']], [/시장 골목|전통시장|재래시장/, () => ['town-market', 'mi-snack']], [/지하철|출근길|퇴근길/, () => ['work-commute', 'office1']], [/회의실|회의가|발표 자료/, () => ['work-meeting', 'office1']], [/탕비실/, () => ['work-pantry', 'office1']], [/야근|막차/, () => ['work-night', 'office1']],
   [/은행|통장|대출|적금|예금/, () => ['bank', 'mi-office']], [/카페|커피/, () => ['cafe', 'un-club']], [/회식|식당|저녁 자리/, () => ['restaurant', 'hi-cafeteria']], [/라운지|사교모임/, () => ['lounge', 'un-club']], [/공원|한강/, (p) => ['park', ROOM.yard[p]]],
   [/도서관|도서실|독서/, (p) => [ROOM.library[p]]], [/독서실|자율학습|야자/, () => ['hi-study_hall']], [/매점/, () => ['mi-snack']], [/문방구/, () => ['el-stationery']], [/급식|학생식당/, () => ['hi-cafeteria']],
   [/옥상|계단/, () => ['mi-rooftop']], [/방송실|방송부/, () => ['mi-broadcast']], [/음악실|합창|피아노/, () => ['el-music']], [/과학실|실험실/, () => ['hi-lab']], [/공작|실습/, () => ['hi-workshop']], [/교무실|상담/, (p) => [ROOM.office[p]]],
-  [/동아리/, (p) => [p === 'hi' ? 'hi-club' : 'un-club']], [/편의점|계산대|부모님 가게/, (p, s) => (s?.flags?.부모_찻집 ? ['tea-inside', 'store'] : ['store'])], [/찻집/, () => ['tea-inside', 'cafe']], [/사무실|출근/, () => ['office1', 'wk-office']],
+  [/동아리/, (p) => [p === 'hi' ? 'hi-club' : 'un-club']], [/편의점|계산대|부모님 가게/, (p, s) => (s?.flags?.부모_찻집 ? ['tea-inside', 'store'] : ['store'])], [/찻집/, () => ['tea-inside', 'cafe']], [/사무실|출근/, (p, s) => (s && stageOf(s) === '사회인' ? workRoom(s) : ['office1', 'wk-office'])],
 ];
+// 글에서 자리를 못 찾은 졸업 뒤 이야기는 그 갈래의 자리에서 벌어진다. 비워 두면 우리 집 그림이 떴다.
+const CAMPUS = ['대학', '태산대', '신라전문대', '한성국립대', 'NIT'];
+function poolRoom(s, d) {
+  const p = [d.pool ?? []].flat(), id = d.id ?? '', is = (k, re) => p.includes(k) || re.test(id);
+  if (is('직장', /^jb_/)) return s.job?.now ? workRoom(s) : ['job-center'];
+  if (is('대학원', /^gr_/)) return ['grad-lab'];
+  if (is('프리랜서', /^fr_/)) return ['free-studio'];
+  if (p.includes('창업') && s.company) return companyRoom(s.company);
+  if (/^cr_(career|major|transfer)|^cp_major/.test(id)) return stageOf(s) === '대학' ? bgListFor(s, 'scene_classroom') : ['job-center'];
+  if (p.some((k) => CAMPUS.includes(k)) && stageOf(s) === '대학') return bgListFor(s, 'scene_classroom');
+  return [];
+}
+// 생활관 그림. 더운 달에는 선풍기를 튼 여름 생활관이다.
+export const armyRoom = (s) => (s.month >= 5 && s.month <= 9 ? ['army-room-summer', 'army-room'] : ['army-room']);
 export function storyBg(s, d) {
   const p = PRE[stageOf(s)], key = d.place ? `scene_${d.place}` : 'scene', file = `${key}_${stageOf(s)}_${seasonOf(s.month)}`;
   const hit = (table, t) => table.find(([re]) => re.test(t ?? ''))?.[1](p, s) ?? [];
   const event = hit(EVENT_BG, d.title), word = event.length ? [] : hit(WORD_BG, d.title).length ? hit(WORD_BG, d.title) : hit(WORD_BG, d.beats?.[0] ?? d.text); // 본문은 첫 문장만 본다. 뒤 문장의 장소 말은 그 장면의 자리가 아닐 때가 많다
-  const armyNow = inArmy(s) ? ['army', 'hi-yard'] : [];
-  return [...(d.bg ?? []), file, ...event, ...armyNow, ...word, ...bgListFor(s, key)];
+  const armyNow = inArmy(s) ? [...armyRoom(s), 'army', 'hi-yard'] : [];
+  const own = s.company && !s.job?.now && d.bg?.[0] === 'biz-room' ? companyRoom(s.company) : []; // 창업 이야기의 기본 자리는 내 회사다
+  const bg = (d.bg ?? []).flatMap((b) => (b === '@lobby' ? workRoom(s, 'lobby') : [b])); // @lobby: 지금 다니는 곳의 손님 자리
+  return [...own, ...bg, file, ...event, ...armyNow, ...word, ...(d.place ? [] : poolRoom(s, d)), ...bgListFor(s, key)];
 }
 const SKY = 'linear-gradient(180deg,var(--sky1),var(--sky2) 62%,var(--sky3))';
 // key는 장소 키 또는 파일 후보 목록. 그림이 있으면 계절 하늘 장식을 끄고 계절빛만 살짝 얹는다.
@@ -280,7 +323,7 @@ const looksId = (w) => /^[a-z]\d+$/.test(w);
 export function whoName(who) {
   if (!who) return null;
   if (!looksId(who)) return who;
-  return network.schoolNameOf(who) ?? network.personOf(who)?.이름 ?? love.personOf(who)?.이름 ?? null;
+  return network.schoolNameOf(who) ?? network.personOf(who)?.이름 ?? love.personOf(who)?.이름 ?? hireById(who)?.이름 ?? null;
 }
 export function whoId(who) {
   if (!who || who === '부모님') return null;
@@ -297,16 +340,18 @@ export function portrait(who, stage) {
 export function mePic(s) {
   const wrap = h('div', { className: 'me-pic' });
   wrap.append(h('div', { className: 'me-shape', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 120 150"><circle cx="60" cy="46" r="27"/><path d="M12 150c0-44 21-72 48-72s48 28 48 72z"/></svg>' }));
-  if (hasMe(`${s.sex}_${stageOf(s)}`)) wrap.append(photo('me', stageOf(s), s.sex));
+  const look = s.flags?.군입대 && !s.flags?.전역 && hasMe(`${s.sex}_군대`) ? '군대' : stageOf(s); // 복무 중에는 군복
+  if (hasMe(`${s.sex}_${look}`)) wrap.append(photo('me', look, s.sex));
   return wrap;
 }
 // 이 문장에 나오는 가족. 사진이 있는 사람만 돌려준다.
 const KIN = [['아버지', /아버지|아빠/], ['어머니', /어머니|엄마/], ['할머니', /할머니/], ['미영', /미영/]];
 // '민혁의 어머니'처럼 남의 가족은 빼고 본다.
 export function kinOf(text, who, extra = []) {
-  const t = String(text ?? '').replace(/[가-힣]+(?:의|네) (?:아버지|아빠|어머니|엄마|할머니)/g, ''), both = who === '부모님' || /부모님/.test(t);
+  const t = String(text ?? '').replace(/[가-힣]+(?:의|네) (?:아버지|아빠|어머니|엄마|할머니)/g, '')
+    .replace(/(?:할|큰|작은|시|새)(?:아버지|어머니)|(?:옆집|앞집|윗집|아랫집|동네|이웃|가게|시장|노점) 할머니/g, ''), both = who === '부모님' || /부모님/.test(t);
   // extra: 그 이야기에만 나오는 사람(예: 섬의 노인). 이름표와 정규식을 이야기 자료가 넘긴다.
-  return [...KIN.filter(([n, re]) => re.test(t) || (both && n !== '할머니')), ...extra.filter(([, re]) => re.test(t))].map(([n]) => n);
+  return [...KIN.filter(([n, re]) => re.test(t) || (both && ['아버지', '어머니'].includes(n))), ...extra.filter(([, re]) => re.test(t))].map(([n]) => n);
 }
 export function kinCard(name, stage) {
   const img = kinPhoto(name, stage);

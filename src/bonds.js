@@ -152,7 +152,7 @@ function check(s, id, kind) {
   const k = KIND[kind];
   if (!k) return { ok: false, why: '없는 행동입니다.' };
   if (s.ended) return { ok: false, why: '이야기가 끝났습니다.' };
-  if (s.flags?.군입대 && !s.flags?.전역) return { ok: false, why: '복무 중에는 휴가 때만 만날 수 있습니다.' };
+  if (s.flags?.군입대 && !s.flags?.전역 && s.army?.out !== s.year * 12 + s.month - 1) return { ok: false, why: '복무 중에는 휴가 때만 만날 수 있습니다.' };
   if (!knows(s, id)) return { ok: false, why: '아직 만난 적이 없는 사람입니다.' };
   if (k.student && !minor(s)) return { ok: false, why: '학생 때 하던 일입니다.' };
   if (k.term && !inTerm(s)) return { ok: false, why: '방학 중에는 학교에 가지 않습니다.' };

@@ -2,6 +2,8 @@
 import { h, won, pips, photo, bgInto } from '../ui.js';
 import { stageOf } from '../rules.js';
 import * as co from '../company.js';
+import { companyRoom, nextBar } from './common.js';
+import { josa } from '../tokens.js';
 
 const SLOT = '이번 달 활동 칸을 다 썼습니다.';
 const target = (s, o = {}) => (o.second ? s.company2 : s.company);
@@ -93,7 +95,7 @@ function liveSheet(ctx, paint) {
 function confirmSheet(ctx, title, text, label, fn, cls = 'main') {
   ctx.sheet((close) => h('div', { className: 'stack co-sheet' }, h('h2', { text: title }), h('p', { text }),
     h('button', { type: 'button', className: `btn ${cls}`, text: label, on: { click: () => { close(); fn(); } } }),
-    h('button', { type: 'button', className: 'btn', text: '그만둔다', on: { click: close } })));
+    h('button', { type: 'button', className: 'btn', text: '돌아간다', on: { click: close } })));
 }
 const apply = (ctx, r) => { if (!r?.ok) { ctx.toast(r?.why ?? '할 수 없습니다.'); return false; } ctx.refresh(); return true; };
 
@@ -140,7 +142,7 @@ function hero(ctx, c, p) {
       c.staff.map((m) => { const hr = co.hireById(m.id); const g = hr ? co.gradeAt(hr, s.year) : null;
         return h('button', { type: 'button', className: 'co-mate', on: { click: () => staffSheet(ctx, c) } }, avatar(m.id, hr?.이름, s, 'big'), h('span', { className: 'co-mate-name', text: hr?.이름 ?? '직원' }), h('span', { className: 'co-grade', text: g?.등급 ?? '' })); }),
       c.staff.length < p.직원칸 ? h('button', { type: 'button', className: 'co-mate', 'aria-label': '직원 보기', on: { click: () => staffSheet(ctx, c) } }, h('span', { className: 'co-av big empty', 'aria-hidden': 'true' }, h('span', { text: '＋' })), h('span', { className: 'co-mate-name', text: `${c.staff.length}/${p.직원칸}자리` })) : null));
-  bgInto(el, info.bg, `linear-gradient(165deg,color-mix(in srgb,${info.tone} 55%,var(--bg)),var(--bg2) 70%)`);
+  bgInto(el, c.stage >= 4 ? [info.bg, 'office1'] : companyRoom(c), `linear-gradient(165deg,color-mix(in srgb,${info.tone} 55%,var(--bg)),var(--bg2) 70%)`);
   return el;
 }
 function numbers(ctx, c, p, opts) {
@@ -157,7 +159,7 @@ function numbers(ctx, c, p, opts) {
       h('div', {}, h('span', { className: 'sub', text: '제품력' }), h('div', {}, pips(p.제품력))),
       h('div', {}, h('span', { className: 'sub', text: '평판' }), h('b', { text: p.평판 })),
       h('div', {}, h('span', { className: 'sub', text: '내 지분' }), h('b', { className: 'num', text: `${Math.round(p.지분 * 10) / 10}%` }))),
-    p.다음승급매출 ? meter('다음 단계', p.최근12개월매출 / p.다음승급매출) : null);
+    p.다음승급매출 ? h('div', {}, meter('다음 단계', p.최근12개월매출 / p.다음승급매출), h('p', { className: 'small num', text: `최근 열두 달 매출 ${won(p.최근12개월매출)} / ${won(p.다음승급매출)}` })) : null);
 }
 function sceneCards(ctx) {
   const s = ctx.s;
@@ -165,13 +167,15 @@ function sceneCards(ctx) {
     h('h3', { text: sc.title }), h('p', { text: sc.text }),
     h('button', { type: 'button', className: 'btn sun', text: sc.choices[0].label, on: { click: () => apply(ctx, co.chooseScene(s, sc.id, 0)) } })));
 }
+// 구조조정으로 나가는 사람: 마지막에 들어온 직원
+const lastMate = (c) => { const h = co.hireById(c.staff.at(-1)?.id); return h ? `${josa(h.이름, '이/가')} 회사를 떠납니다. ` : ''; };
 function crisisCard(ctx, c, opts) {
   const s = ctx.s; if (!c.crisis) return null;
-  const run = (ch, arg = {}) => { const r = co.resolveCrisis(s, ch, { ...opts, ...arg }); if (apply(ctx, r)) setNote(s, ch === '폐업' ? `${c.name}의 문을 닫았습니다.` : ch === '매각' ? `${c.name}을(를) 헐값에 넘기고 ${won(r.price ?? 0)}을 받았습니다.` : ch === '구조조정' ? '자리를 줄였습니다. 마지막으로 온 사람이 짐을 쌌습니다.' : '내 돈을 회사 통장에 넣었습니다.'); };
+  const run = (ch, arg = {}) => { const r = co.resolveCrisis(s, ch, { ...opts, ...arg }); if (apply(ctx, r)) setNote(s, ch === '폐업' ? `${c.name}의 문을 닫았습니다.` : ch === '매각' ? `${josa(c.name, '을/를')} 헐값에 넘기고 ${won(r.price ?? 0)}을 받았습니다.` : ch === '구조조정' ? '자리를 줄였습니다. 마지막으로 온 사람이 짐을 쌌습니다.' : '내 돈을 회사 통장에 넣었습니다.'); };
   const inject = dry(s, (x) => co.resolveCrisis(x, '내 돈 넣기', opts));
   return h('section', { className: 'panel stack co-crisis' },
-    h('h3', { text: '돈이 석 달째 모자랍니다' }), h('p', { text: '월급날이 다가옵니다. 지금 정해야 합니다.' }),
-    h('button', { type: 'button', className: 'btn', on: { click: () => run('구조조정') } }, h('b', { text: '구조조정' }), h('span', { className: 'chip', text: '비용이 줄고 평판과 사람을 잃습니다' })),
+    h('h3', { text: '돈이 석 달째 모자랍니다' }), h('p', { text: `월급날이 다가옵니다. 이대로 ${Math.max(1, 9 - c.negMonths)}달이 더 지나면 회사가 문을 닫습니다.` }),
+    h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '자리를 줄입니다', `${lastMate(c)}퇴직금이 나가고 평판이 10 떨어집니다. 한 해 동안 비용이 줄어듭니다.`, '줄인다', () => run('구조조정')) } }, h('b', { text: '구조조정' }), h('span', { className: 'chip', text: '비용이 줄고 평판과 사람을 잃습니다' })),
     h('button', { type: 'button', className: 'btn', disabled: !inject.ok, on: { click: () => run('내 돈 넣기') } }, h('b', { text: '내 돈 넣기' }), inject.ok ? h('span', { className: 'chip', text: `내 돈 ${won(s.cash)}` }) : lock(inject.why)),
     h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '헐값에 넘깁니다', '위기 중에는 제값을 받지 못합니다.', '넘긴다', () => run('매각')) } }, h('b', { text: '매각' })),
     h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '문을 닫습니다', '남은 빚의 일부는 대표 보증으로 내게 옵니다. 1년 뒤에 다시 창업할 수 있습니다.', '닫는다', () => run('폐업')) } }, h('b', { text: '폐업' })));
@@ -180,8 +184,8 @@ function offerCard(ctx, c, opts) {
   const s = ctx.s; const o = co.pendingOffer(s, opts); if (!o) return null;
   const go = (yes) => { const r = co.answerOffer(s, yes, opts); if (apply(ctx, r)) setNote(s, r.text); };
   return h('section', { className: 'panel stack co-scene' }, h('h3', { text: '인수 제안' }),
-    h('p', {}, `${o.buyer}에서 ${c.name}을(를) 사고 싶다고 합니다. 값은 `, h('b', { className: 'num', text: won(o.price) }), '입니다.'),
-    h('div', { className: 'grid2' }, h('button', { type: 'button', className: 'btn sun', text: '넘긴다', on: { click: () => go(true) } }), h('button', { type: 'button', className: 'btn', text: '거절한다', on: { click: () => go(false) } })));
+    h('p', {}, `${o.buyer}에서 ${josa(c.name, '을/를')} 사고 싶다고 합니다. 값은 `, h('b', { className: 'num', text: won(o.price) }), '입니다.'),
+    h('div', { className: 'grid2' }, h('button', { type: 'button', className: 'btn sun', text: '넘긴다', on: { click: () => confirmSheet(ctx, `${o.buyer}에 넘깁니다`, `${won(o.price)}을 받고 회사를 넘깁니다. ${c.name}의 직원과 일은 모두 내 손을 떠나고, 되돌릴 수 없습니다.`, '넘긴다', () => go(true)) } }), h('button', { type: 'button', className: 'btn', text: '거절한다', on: { click: () => go(false) } })));
 }
 function activities(ctx, c, opts) {
   const s = ctx.s;
@@ -192,7 +196,7 @@ function activities(ctx, c, opts) {
     if (a.name === '면접 보기') interviewSheet(ctx, opts);
   };
   return h('section', { className: 'stack' }, h('div', { className: 'row between' }, h('h3', { text: '대표가 할 일' }), slots(s)),
-    h('div', { className: 'grid2' }, ACTS.map((a) => tile({ label: a.name, sub: a.sub, check: co.canCompanyDo(s, a.name, opts), onClick: () => run(a) }))));
+    h('div', { className: 'grid2' }, ACTS.map((a) => tile({ label: a.name, sub: a.sub, check: co.canCompanyDo(s, a.name, opts), meta: '칸 1', onClick: () => run(a) }))));
 }
 function specialTile(ctx, c, key, opts) {
   const s = ctx.s; const o = { ...opts, key };
@@ -249,11 +253,11 @@ function running(ctx, opts) {
   return h('div', { className: 'stack co' }, head(ctx, '회사', h('span', { className: 'small co-mine num', text: `내 돈 ${won(s.cash)}` })), tabs,
     hero(ctx, c, p), sceneCards(ctx), crisisCard(ctx, c, opts), offerCard(ctx, c, opts), numbers(ctx, c, p, opts),
     note && note.at === ym(s) ? h('p', { className: 'co-note', role: 'status', text: note.text }) : null,
-    activities(ctx, c, opts), industryCard(ctx, c, p, opts), secondCard(ctx),
-    h('div', { className: 'bar' }, h('div', {},
+    h('div', { className: 'grid3 co-menu' },
       h('button', { type: 'button', className: 'btn sun', text: '돈', on: { click: () => moneySheet(ctx, opts) } }),
       h('button', { type: 'button', className: 'btn', text: `직원 ${c.staff.length}`, on: { click: () => staffSheet(ctx, c) } }),
-      h('button', { type: 'button', className: 'btn', text: list ? `면접 ${list}` : '면접', on: { click: () => interviewSheet(ctx, opts) } }))));
+      h('button', { type: 'button', className: 'btn', text: list ? `면접 ${list}` : '면접', on: { click: () => interviewSheet(ctx, opts) } })),
+    activities(ctx, c, opts), industryCard(ctx, c, p, opts), secondCard(ctx), nextBar(ctx));
 }
 
 // ---------- 면접 ----------
@@ -390,9 +394,9 @@ function moneySheet(ctx, opts) {
       h('section', { className: 'card stack' }, h('h3', { text: '벤처 투자' }), h('p', { className: 'small', text: '돈을 받고 지분을 내줍니다. 평판이 좋을수록 덜 내줍니다.' }),
         h('button', { type: 'button', className: 'btn sky', disabled: !venture.ok, on: { click: () => confirmSheet(ctx, '투자를 받습니다', `${won(venture.amount)}을 받고 지분 ${venture.pct}%를 내줍니다.`, '받는다', () => { const r = co.raiseVenture(s, opts); after(r, r.ok ? `${r.who}에서 ${won(r.amount)}을 받았습니다. 지분 ${r.pct}%를 내줬습니다.` : ''); }) } }, h('b', { text: '투자 받기' }), venture.ok ? null : lock(venture.why))),
       h('section', { className: 'card stack' }, h('h3', { text: '끝내는 길' }),
-        c.listed ? null : h('button', { type: 'button', className: 'btn sun', disabled: !ipo.ok, on: { click: () => confirmSheet(ctx, '상장합니다', `${won(ipo.raise)}이 회사로 들어오고 내 지분이 줄어듭니다. 공시 부담이 생깁니다.`, '상장한다', () => { const r = co.goPublic(s, opts); after(r, r.ok ? `${c.name}이(가) 상장했습니다.` : ''); }) } }, h('b', { text: '상장' }), ipo.ok ? null : lock(ipo.why)),
+        c.listed ? null : h('button', { type: 'button', className: 'btn sun', disabled: !ipo.ok, on: { click: () => confirmSheet(ctx, '상장합니다', `${won(ipo.raise)}이 회사로 들어오고 내 지분이 줄어듭니다. 공시 부담이 생깁니다.`, '상장한다', () => { const r = co.goPublic(s, opts); after(r, r.ok ? `${josa(c.name, '이/가')} 상장했습니다.` : ''); }) } }, h('b', { text: '상장' }), ipo.ok ? null : lock(ipo.why)),
         c.listed && !c.retired ? h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '회장으로 물러납니다', '대표 칸이 빠지지 않고 제품은 직원에게 맡깁니다.', '물러난다', () => { const r = co.retire(s, opts); after(r, r.text ?? ''); }) } }, h('b', { text: '회장으로 물러나기' })) : null,
-        h('button', { type: 'button', className: 'btn', disabled: !offer.ok, on: { click: () => confirmSheet(ctx, `${offer.buyer}에 넘깁니다`, `내 몫으로 ${won(offer.price)}을 받습니다. 회사는 내 손을 떠납니다.`, '넘긴다', () => { const r = co.sellCompany(s, opts); after(r, r.ok ? `${c.name}을(를) 넘기고 ${won(r.price)}을 받았습니다.` : '', true); }) } }, h('b', { text: '매각' }), offer.ok ? h('span', { className: 'chip num', text: `${offer.buyer} · ${won(offer.price)}` }) : lock(offer.why)),
+        h('button', { type: 'button', className: 'btn', disabled: !offer.ok, on: { click: () => confirmSheet(ctx, `${offer.buyer}에 넘깁니다`, `내 몫으로 ${won(offer.price)}을 받습니다. 회사는 내 손을 떠납니다.`, '넘긴다', () => { const r = co.sellCompany(s, opts); after(r, r.ok ? `${josa(c.name, '을/를')} 넘기고 ${won(r.price)}을 받았습니다.` : '', true); }) } }, h('b', { text: '매각' }), offer.ok ? h('span', { className: 'chip num', text: `${offer.buyer} · ${won(offer.price)}` }) : lock(offer.why)),
         h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '문을 닫습니다', '남은 돈에서 빚을 갚습니다. 모자라면 일부가 대표 보증으로 내게 옵니다. 1년 뒤에 다시 창업할 수 있습니다.', '닫는다', () => { const r = co.closeCompany(s, opts); after(r, `${c.name}의 문을 닫았습니다.`, true); }) } }, h('b', { text: '폐업' })))];
   });
 }

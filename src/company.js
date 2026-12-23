@@ -4,6 +4,7 @@ import { tierOf, gain, raise, workGain, stageOf, fatigueRate, STRESS_MAX } from 
 import { onMonth as coreOnMonth } from './core.js';
 import { registerNames, setRecord, markEarly } from './ending.js';
 import * as invest from './invest.js';
+import { dropStories } from './pace.js';
 
 // ---------- 표 ----------
 export const STAGES = [
@@ -179,14 +180,21 @@ export function startCompany(s, industry, name, opts = {}) {
     if (s.company2) return { ok: false, why: '회사는 둘까지 운영합니다.' };
     if (s.company.industry === industry) return { ok: false, why: '다른 업종으로 세워야 합니다.' };
   } else if (s.company) return { ok: false, why: '이미 회사가 있습니다.' };
+  if (s.job?.now) return { ok: false, why: '다니는 회사를 먼저 그만둬야 합니다.' };
+  if (s.grad?.on) return { ok: false, why: '대학원을 마치거나 그만둔 뒤에 세울 수 있습니다.' };
+  if (s.grad?.next) return { ok: false, why: '대학원 입학이 정해져 있습니다. 일자리 화면에서 먼저 취소해 주세요.' };
+  if (s.job?.next) return { ok: false, why: `${s.job.next.name}에 가기로 되어 있습니다. 일자리 화면에서 먼저 취소해 주세요.` };
+  if (s.free?.jobs?.length && s.free.on) return { ok: false, why: '맡은 의뢰를 먼저 끝내야 합니다.' };
   const m = s.companyMeta;
-  if (m.closedAt != null && ym(s) - m.closedAt < 12) return { ok: false, why: '폐업 뒤 1년이 지나야 다시 창업할 수 있습니다.' };
+  if (m.closedAt != null && ym(s) - m.closedAt < 12) return { ok: false, why: `폐업 뒤 1년이 지나야 다시 창업할 수 있습니다. 앞으로 ${12 - (ym(s) - m.closedAt)}달 남았습니다.` };
   // 시작 돈은 내 돈으로 낸다. 모자라면 부동산 담보 대출로만 메울 수 있다(13 9장).
   const own = Math.min(Math.max(0, s.cash), def.start);
   const gap = def.start - own;
   if (gap > collateralOf(s)) return { ok: false, why: `시작 자금 ${krNum(def.start)}원이 필요합니다. 지금 ${krNum(Math.max(0, s.cash))}원입니다.`, need: { cash: def.start, now: s.cash } };
   s.cash -= own;
   const c = newCompany(s, industry, nm, def.start, gap);
+  // 회사에서 배운 것은 첫 제품에 묻어난다(design/14 5장).
+  c.p += Math.min(10, Math.round((s.job?.exp ?? 0) / 12)); if (s.free?.on) { s.free.on = false; s.free.offers = []; }
   if (second) s.company2 = c; else s.company = c;
   queueScene(s, `등록:${industry}`, REGISTER[industry]);
   log(s, `${nm}을(를) 세웠습니다. (${industry})`);
@@ -608,6 +616,7 @@ export function acquisitionOffer(s, opts = {}) {
 }
 function removeCompany(s, c) {
   if (s.company === c) { s.company = s.company2; s.company2 = null; } else if (s.company2 === c) s.company2 = null;
+  if (!s.company) dropStories(s, '창업');
 }
 export function sellCompany(s, opts = {}) {
   const c = target(s, opts); if (!c) return { ok: false, why: '회사가 없습니다.' };

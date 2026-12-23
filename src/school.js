@@ -10,12 +10,27 @@ const VACATION = {
   대학: { months: [1, 2, 7, 8], summer: '6월 하순~8월 말', winter: '12월 하순~2월 말' },
 };
 const isMit = (s) => s.school?.대학 === 'NIT';
+export const ARMY_CAPACITY = 4; // 복무 중 활동 칸 제한
 export const inArmy = (s) => !!s.flags?.군입대 && !s.flags?.전역;
+// 이번 달에 휴가를 나왔는가(src/army.js가 s.army.out에 적는다). 나온 달에는 밖의 사람을 만날 수 있다.
+export const onPass = (s) => inArmy(s) && s.army?.out === s.year * 12 + s.month - 1;
+// 남자 대학생의 휴학: [입대 달, 복학 달]. 입대 장면보다 등록금 처리가 먼저 돌아서 달력으로 정한다.
+// 신라전문대(2년제)는 1학년을 마치고 2009년 3월에 간다. 그 전 저장에서 때를 넘긴 사람은 2010년 3월에 간다.
+export const earlyArmy = (s) => s.school?.대학 === '신라전문대' && (!!s.flags?.['군입대:2009'] || (!s.flags?.군입대 && s.year * 100 + s.month <= 200903));
+export function leaveOf(s) {
+  if (s.sex !== '남' || !s.school?.대학) return null;
+  if (isMit(s)) return [201006, 201209];
+  return earlyArmy(s) ? [200903, 201103] : [201003, 201203];
+}
+export function onLeave(s) {
+  const l = leaveOf(s), t = s.year * 100 + s.month;
+  return !!l && stageOf(s) === '대학' && t >= l[0] && t < l[1];
+}
 // 학생인가: NIT는 2008.9 입학, 복무 중은 학교에 없다.
 export function enrolled(s) {
   const st = stageOf(s);
   if (st === '사회인') return false;
-  if (inArmy(s)) return false;
+  if (inArmy(s) || onLeave(s)) return false;
   if (st === '대학' && isMit(s) && s.year * 100 + s.month < 200809) return false;
   return true;
 }
@@ -236,4 +251,14 @@ export const fameTotal = (s) => (s.fame ?? 0) + (s.pair?.fame ?? 0);
 export function fameLevel(s) {
   const f = fameTotal(s); const r = rivalOf(s);
   return f >= r ? '높음' : f >= r / 2 ? '중간' : '낮음';
+}
+
+// 대학 몇 학년인가(1~4). 복무 중이면 0. 신라전문대 2학년에서 편입하면 태산대 3학년이 된다. NIT는 9월에 학년이 오른다.
+export function uniGrade(s) {
+  const u = s.school?.대학; if (!u || stageOf(s) !== '대학' || onLeave(s)) return 0;
+  const start = u === 'NIT' ? 9 : 3, ay = s.month >= start ? s.year : s.year - 1, total = u === '신라전문대' ? 2 : 4;
+  if (s.flags['진로:1년더']) return total;
+  if (s.flags.편입합격 && u === '신라전문대') return 2;
+  const n = s.flags.전역 ? total - (s.graduateYear - ay - 1) : ay - 2007;
+  return Math.max(1, Math.min(total, n));
 }

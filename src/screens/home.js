@@ -6,17 +6,20 @@ import { billOf, forecast } from '../tax.js';
 // 홈과 설정.
 import { slotPanel } from './saves.js';
 import { h, won } from '../ui.js';
-import { stageOf, STATS, ageOf, STEP } from '../rules.js';
+import { stageOf, STATS, ageOf, STEP, workLabel } from '../rules.js';
+import { jobLine, canSeek } from '../job.js';
+import { inArmy, onPass } from '../school.js';
+import { view as armyView } from '../army.js';
 import { groups, doAction, homeBrief, canRefill, refill, previewAction, effectText, FLEX_BRANCH_ICON } from '../activities.js';
 import { portfolio } from '../invest.js';
 import { headlineCard } from '../paper.js';
 import { contestState } from '../contest.js';
 import { serialize, deserialize } from '../state.js';
 import * as sound from '../sound.js';
-import { backdrop, mePic, resumeFlow, goSafe, isDeferred, deferScenes, openCashier, openKaraoke, nextBar } from './common.js';
+import { backdrop, mePic, resumeFlow, goSafe, isDeferred, deferScenes, openCashier, openKaraoke, nextBar, armyRoom } from './common.js';
 import { icon } from './icons.js';
 import { coach as coachMarks } from './motion.js';
-import { todoPanel, todoRows } from './map.js';
+import { todoPanel, todoRows, workScreen } from './map.js';
 import { showMet } from './love.js';
 import { friendHelps } from '../network.js';
 import { DISCLAIMER } from '../invest.js';
@@ -25,7 +28,9 @@ import { timesBar, doMany } from './times.js';
 import { abroadSheet } from './abroad.js';
 
 const ICON = { 공부: 'book', 운동: 'run', '과외 알바': 'case', 학교: 'school', 꾸미기: 'spark', '인맥 관리': 'people', 만남: 'heart', 플렉스: 'shop', 휴식: 'moon', 놀기: 'spark', '다른 학교': 'school' };
-const ROUTE = { 회사: 'company', 만남: 'love', 마음: 'crush' };
+const ROUTE = { 회사: 'job', 만남: 'love', 마음: 'crush' };
+// 하는 일 한 줄: 직장, 연구실, 작업실, 내 회사, 찾는 중
+const workTitle = (s) => jobLine(s) ?? (s.grad?.on ? `대학원 ${s.grad.deg} 과정` : s.free?.on ? `${s.free.field} 프리랜서` : s.company?.name ?? (s.job?.next ? `${s.job.next.name} 출근 준비` : stageOf(s) === '대학' ? '취업정보실' : '일을 찾는 중'));
 let flash = new Set(); // 방금 달라진 칸. 다음 그리기 한 번만 반짝인다.
 
 function run(ctx, id, close, many = true) {
@@ -59,6 +64,8 @@ function actionBtn(ctx, a, close) {
 }
 function openGroup(ctx, g) {
   if (!g.open) { ctx.toast(g.why ?? '아직 열리지 않았습니다.'); return; }
+  if (g.label === '부대') { goSafe(ctx, 'job'); return; } // 복무 중에는 부대 화면
+  if (g.name === '학교' && g.label !== '부대' && stageOf(ctx.s) === '사회인') { goSafe(ctx, workScreen(ctx.s)); return; } // 졸업하면 일터 화면으로 간다
   if (g.name === '학교' && g.label !== '부대' && stageOf(ctx.s) !== '사회인') { goSafe(ctx, 'map', { view: 'school' }); return; } // 학교는 목록 대신 학교 지도로 간다
   const list = g.actions;
   if (list.length === 1 && !list[0].route) { run(ctx, list[0].id); return; } // 고를 것이 하나면 바로 한다
@@ -113,9 +120,9 @@ function home(ctx) {
   const left = `${Math.floor(b.monthsLeft / 12) ? `${Math.floor(b.monthsLeft / 12)}년 ` : ''}${b.monthsLeft % 12 ? `${b.monthsLeft % 12}개월` : ''}` || '이번 달까지';
   const el = h('div', { className: 'home' },
     h('section', { className: 'h-hero' },
-      backdrop(s, 'home'), h('span', { className: 'h-shade', 'aria-hidden': 'true' }),
+      backdrop(s, inArmy(s) && !onPass(s) ? [...armyRoom(s), 'army'] : 'home'), h('span', { className: 'h-shade', 'aria-hidden': 'true' }),
       h('div', { className: 'h-who' }, h('button', { className: 'h-face', 'aria-label': '내 사진 크게 보기', on: { click: () => zoomMe(s) } }, mePic(s)),
-        h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
+        h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${inArmy(s) ? armyView(s).rank : stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
       h('button', { className: `h-money${flash.has('cash') ? ' flash' : ''}${Math.max(Math.abs(s.cash), p.assets, Math.abs(p.netWorth)) >= 1e12 ? ' long' : ''}`, 'aria-label': '자산 보기', on: { click: () => { ctx.stack.length = 0; goSafe(ctx, 'invest'); } } },
         [['현금', s.cash], ['자산', p.assets], p.debt > 0 ? ['부채', -p.debt] : null, ['순자산', p.netWorth]].filter(Boolean).map(([t, v]) => h('span', { className: t === '순자산' ? 'h-net' : '' }, h('i', { text: t }), h('b', { className: 'num', text: won(v) })))),
       h('div', { className: 'h-count' }, h('small', { text: '2026년 12월까지' }), h('b', { className: 'num', text: left }))),
@@ -132,9 +139,10 @@ function home(ctx) {
     h('div', { className: 'h-acts' }, all.map((g) => h('button', { className: `h-act${!g.open ? ' locked' : ''}`, on: { click: () => openGroup(ctx, g) } },
       icon(g.open ? ICON[g.name] ?? 'spark' : 'lock', 'h-ico'), h('b', { className: 'h-lbl', text: g.label })))),
     s.queue.length ? h('button', { className: 'h-story', on: { click: () => { deferScenes(false); resumeFlow(ctx); } } }, h('span', { className: 'qdot', 'aria-hidden': 'true' }), h('b', { text: `미룬 이야기 ${s.queue.length}개 보기` }), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
-    stage === '사회인' || s.company ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, 'company') } }, icon('building'), h('span', {}, h('small', { text: '회사' }), h('b', { text: s.company?.name ?? '내 회사와 일' })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
-    canChooseResidence(s) ? h('button', { className: 'h-link', on: { click: () => residenceSheet(ctx) } }, icon('home'), h('span', {}, h('small', { text: '사는 곳' }), h('b', { text: residenceOf(s).name }))) : null,
-    canChoose(s) ? h('button', { className: 'h-link', on: { click: () => ctx.go('movehome') } }, icon('building'), h('span', {}, h('small', { text: s.parentsHome ? `가족 집 · ${s.parentsHome.name}` : '아버지와 상의' }), h('b', { text: s.parentsHome ? '더 좋은 집으로 이사' : '이사 갈 집 고르기' }))) : null,
+    inArmy(s) ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, 'job') } }, icon('building'), h('span', {}, h('small', { text: '부대' }), h('b', { text: `${armyView(s).rank} · 전역까지 ${armyView(s).left}달` }))) : null,
+    !inArmy(s) && (stage === '사회인' || s.company || canSeek(s).ok) ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, workScreen(s)) } }, icon('building'), h('span', {}, h('small', { text: stage === '대학' && !s.company ? '취업 준비' : workLabel(s) }), h('b', { text: workTitle(s) })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
+    canChooseResidence(s) && !inArmy(s) ? h('button', { className: 'h-link', on: { click: () => residenceSheet(ctx) } }, icon('home'), h('span', {}, h('small', { text: '사는 곳' }), h('b', { text: residenceOf(s).name }))) : null,
+    canChoose(s) && !inArmy(s) ? h('button', { className: 'h-link', on: { click: () => ctx.go('movehome') } }, icon('building'), h('span', {}, h('small', { text: s.parentsHome ? `가족 집 · ${s.parentsHome.name}` : '아버지와 상의' }), h('b', { text: s.parentsHome ? '더 좋은 집으로 이사' : '이사 갈 집 고르기' }))) : null,
     teen ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, 'crush') } }, icon('heart'), h('span', {}, h('small', { text: '풋풋한 마음' }), h('b', { text: s.crush?.partner ? '사귀는 사이' : '아직 사귀는 사람이 없다' })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
     meet?.open && !teen ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, 'love') } }, icon('heart'), h('span', {}, h('small', { text: '만남' }), h('b', { text: s.partner ? '곁에 있는 사람' : '새로운 사람을 만나러' })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
     h('button', { className: 'h-bundle', on: { click: () => bundleSheet(ctx, helps) } }, h('span', {}, '이번 달 할 일 ', h('b', { className: 'num', text: open })), helps.length ? h('span', { className: 'small sub', text: ` · 도울 동창 ${helps.length}` }) : null, h('em', { 'aria-hidden': 'true', text: '›' })),

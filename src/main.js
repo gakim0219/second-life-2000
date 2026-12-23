@@ -13,8 +13,8 @@ import * as sound from './sound.js'; import { moodOf } from './sound_rules.js'; 
 import schoolEvents from '../data/events_school.js'; import univEvents from '../data/events_univ.js'; import beyondEvents from '../data/events_beyond.js';
 import youthEvents, { onReunion, setAdultCheck } from '../data/events_youth.js'; import teaEvents from '../data/events_teahouse.js'; import islandEvents, { HAYEON, onMonth as islandMonth } from '../data/events_island.js'; import chairEvents from '../data/events_chair.js'; import { TEEN_ADULTS, TEEN_NAMES, TEEN_FRIENDS } from '../data/teens.js';
 import familyEvents from '../data/events_family.js'; import bondEvents from '../data/events_bonds.js';
-import * as crush from './crush.js'; import * as disclose from './disclose.js'; import discloseEvents from '../data/events_disclose.js'; import { allowTextOnly } from './cast.js';
-const SCREENS = { crush: 'love', start: 'start', home: 'home', scene: 'scene', stat: 'stat', paper: 'paper', yearend: 'paper', ending: 'ending', invest: 'invest', asset: 'invest', account: 'invest', map: 'map', place: 'map', person: 'people', people: 'people', album: 'people', company: 'company', love: 'love', family: 'love', settings: 'home', tax: 'tax', movehome: 'parents', messenger: 'messenger' };
+import * as adult from './adult.js'; import * as crush from './crush.js'; import * as disclose from './disclose.js'; import discloseEvents from '../data/events_disclose.js'; import { allowTextOnly } from './cast.js';
+const SCREENS = { crush: 'love', start: 'start', home: 'home', scene: 'scene', stat: 'stat', paper: 'paper', yearend: 'paper', ending: 'ending', invest: 'invest', asset: 'invest', account: 'invest', map: 'map', place: 'map', person: 'people', people: 'people', album: 'people', company: 'company', job: 'job', talk: 'job', love: 'love', family: 'love', settings: 'home', tax: 'tax', movehome: 'parents', messenger: 'messenger' };
 for (const [n, f] of Object.entries(SCREENS)) ctx.register(n, () => import(`./screens/${f}.js`).then((m) => ({ css: `src/screens/${f}.css`, render: m.screens?.[n] ?? m.render })));
 // 화면을 그릴 때마다 분위기를 맞춘다. 같은 분위기면 음악은 끊기지 않는다.
 ctx.afterDraw = (c) => { updateChrome(c); sound.music(moodOf(c.cur?.name, c.s ? stageOf(c.s) : null)); };
@@ -24,7 +24,7 @@ for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEv
 document.addEventListener('click', (e) => { if (e.target.closest?.('button, [role=button], .btn')) sound.sfx('tap'); });
 async function boot() {
   const app = document.getElementById('app'); app.textContent = '불러오는 중입니다.';
-  loadEvents([...schoolEvents, ...univEvents, ...beyondEvents, ...youthEvents, ...teaEvents, ...islandEvents, ...chairEvents, ...discloseEvents, ...familyEvents, ...bondEvents]);
+  loadEvents([...schoolEvents, ...univEvents, ...beyondEvents, ...youthEvents, ...teaEvents, ...islandEvents, ...chairEvents, ...discloseEvents, ...familyEvents, ...bondEvents, ...adult.ADULT_EVENTS]);
   allowTextOnly(Object.keys(TEEN_NAMES)); onReunion(love.reunite); setAdultCheck(love.canReunite);
   await loadArt();
   const j = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(p); return r.json(); });
@@ -33,7 +33,7 @@ async function boot() {
   invest.loadMarket(m); company.loadHires(await j('data/hires.json')); company.loadRates(m.rates); love.loadDates([...(await j('data/dates.json')), ...(await j('data/dates_more.json')), ...TEEN_ADULTS, HAYEON]);
   const people = await j('data/people.json'); people.school = { ...people.school, ...TEEN_NAMES }; network.loadPeople(people); crush.setNames(people.school); loadFriends({ ...(await j('data/friends.json')), ...TEEN_FRIENDS }); loadProfiles(await j('data/profiles.json'));
   company.configure({ index: (year, month) => invest.indices({ year, month })?.코스피 ?? null });
-  review.install(); onMonth(islandMonth); onMonth(love.onMonth); onMonth(crush.onMonth); company.install(); disclose.install();
+  review.install(); onMonth(islandMonth); onMonth(love.onMonth); onMonth(crush.onMonth); company.install(); disclose.install(); adult.install();
   saves.connect();
   ctx.load();
   // 계정의 자동 저장이 기기 저장보다 최근이면 그것으로 시작한다. 업데이트로 기기 저장이 사라져도 여기서 이어진다.

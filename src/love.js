@@ -230,7 +230,7 @@ export function canMeet(s, route, opts = {}) {
   const r = ROUTES[route];
   if (!r) return { ok: false, why: '없는 만남입니다.' };
   if (s.ended) return { ok: false, why: '이야기가 끝났습니다.' };
-  if (inService(s)) return { ok: false, why: '복무 중에는 만나러 갈 수 없습니다.' };
+  if (inService(s) && s.army?.out !== s.year * 12 + s.month - 1) return { ok: false, why: '복무 중에는 휴가 때만 만나러 갈 수 있습니다.' };
   if (!isAdult(s)) {
     if (route !== '미팅' || stageOf(s) !== '고등') return { ok: false, why: stageOf(s) === '고등' ? '고등학생 때는 미팅만 열립니다.' : '아직 열리지 않았습니다.' };
     if (s.cash < HIGHSCHOOL_MEETING_COST) return lockCash(s, HIGHSCHOOL_MEETING_COST);
@@ -419,7 +419,7 @@ export function canDate(s, id, act) {
   if (!A) return { ok: false, why: '없는 활동입니다.' };
   if (s.ended) return { ok: false, why: '이야기가 끝났습니다.' };
   if (!isAdult(s)) return { ok: false, why: '성인이 된 뒤에 열립니다.' };
-  if (inService(s)) return { ok: false, why: '복무 중에는 만나러 갈 수 없습니다.' };
+  if (inService(s) && s.army?.out !== s.year * 12 + s.month - 1) return { ok: false, why: '복무 중에는 휴가 때만 만나러 갈 수 있습니다.' };
   const e = likeOf(s, id);
   if (!e) return { ok: false, why: '아직 만난 적이 없는 사람입니다.' };
   if (ended(s, id) && s.partner?.id !== id) return { ok: false, why: '이미 끝난 관계입니다.' };

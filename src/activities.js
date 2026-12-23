@@ -1,7 +1,7 @@
 import { hasLaptop } from './devices.js';
 import * as ab from './abroad.js';
 // 활동 세부 메뉴. 시기별 목록은 listActions(s), 실행은 doAction(s,id). 결과 문장에 상승량 숫자를 쓰지 않는다.
-import { gain, raise, stageOf, restOf, labelOf, isOpen, ACTIVITIES, PAY, addStress, STATS, lockStat, tierOf, ageOf, growCapacity, stepsCrossed, effectText, statGains } from './rules.js';
+import { gain, raise, stageOf, restOf, labelOf, isOpen, ACTIVITIES, PAY, jobPay, addStress, STATS, lockStat, tierOf, ageOf, growCapacity, stepsCrossed, effectText, statGains, workLabel } from './rules.js';
 export { effectText };
 import { enrolled, inArmy, isVacation, isProjectSeason, studyGain, examOf, examPending, takeExam } from './school.js';
 import { bump, bumpSmall, bondOf } from './bonds.js';
@@ -31,15 +31,21 @@ const BASIC = [
 
 // ───────── 알바 단계: 가게 돕기 → 고교 알바 → 대학 과외 → 프리랜서 ─────────
 const paid = (s, amount, stat, text, base = 0.4) => { s.cash += amount; up(s, stat, base); return text; };
+const hasWork = (s) => !!(s.job?.now || s.grad?.on || s.free?.on);
+const gigLimit = (s, max, why) => (s.gigs?.at === ym(s) && s.gigs.n >= max ? LOCK(why) : null);
+const countGig = (s) => { s.gigs = { at: ym(s), n: (s.gigs?.at === ym(s) ? s.gigs.n : 0) + 1 }; };
+const gigPay = (s) => Math.round((350000 * 1.03 ** (s.year - 2012)) / 20000) * 20000;
 const WORK = [
   { id: 'shop_help', group: '과외 알바', label: '부모님 가게 돕기', stress: 3, show: (s) => ['초등', '중학'].includes(stageOf(s)), run: (s) => paid(s, PAY[stageOf(s)], '인맥', '계산대 옆에서 잔돈을 세고 손님에게 인사했다. 엄마가 고생했다며 용돈을 쥐여 주셨다.') },
   { id: 'shop_shelf', group: '과외 알바', label: '가게 진열 정리', stress: 3, show: (s) => stageOf(s) === '중학', run: (s) => paid(s, PAY.중학, '체력', '상자를 나르고 선반을 새로 채웠다. 팔이 뻐근하다.') },
-  { id: 'job_snack', group: '과외 알바', label: '분식집 서빙', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, PAY.고등, '인맥', '점심 손님이 몰려 정신이 없었다. 사장님이 떡볶이를 한 접시 더 주셨다.') },
-  { id: 'job_flyer', group: '과외 알바', label: '전단 돌리기', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, PAY.고등, '체력', '동네를 몇 바퀴 돌며 전단을 돌렸다. 다리가 묵직하다.') },
-  { id: 'job_gas', group: '과외 알바', label: '주유소 일', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, PAY.고등, '체력', '주말 내내 차를 맞았다. 손에서 기름 냄새가 오래 남았다.') },
+  { id: 'job_snack', group: '과외 알바', label: '분식집 서빙', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, jobPay(s), '인맥', '점심 손님이 몰려 정신이 없었다. 사장님이 떡볶이를 한 접시 더 주셨다.') },
+  { id: 'job_flyer', group: '과외 알바', label: '전단 돌리기', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, jobPay(s), '체력', '동네를 몇 바퀴 돌며 전단을 돌렸다. 다리가 묵직하다.') },
+  { id: 'job_gas', group: '과외 알바', label: '주유소 일', stress: 3, show: (s) => stageOf(s) === '고등', run: (s) => paid(s, jobPay(s), '체력', '주말 내내 차를 맞았다. 손에서 기름 냄새가 오래 남았다.') },
   { id: 'tutor', group: '과외 알바', label: '과외', stress: 3, show: (s) => stageOf(s) === '대학', req: (s) => need(s, '지능', 51), run: (s) => paid(s, PAY.대학, '인맥', '학생이 오답 노트를 꺼냈다. 설명하다 보니 나도 정리가 됐다.') },
-  { id: 'job_campus', group: '과외 알바', label: '학교 앞 식당 알바', stress: 3, show: (s) => stageOf(s) === '대학', run: (s) => paid(s, PAY.고등, '체력', '점심시간 내내 그릇을 날랐다. 끝나고 먹은 밥이 맛있었다.') },
-  { id: 'freelance', group: '과외 알바', label: '프리랜서 활동', stress: 3, show: (s) => stageOf(s) === '사회인', run: (s) => paid(s, tierOf(Math.max(s.stats.지능, s.stats.인맥)) >= 2 ? PAY.사회인 : PAY.사회인 / 2, '인맥', '맡은 일을 마감에 맞춰 넘겼다. 다음 일을 소개받았다.') },
+  { id: 'job_campus', group: '과외 알바', label: '학교 앞 식당 알바', stress: 3, show: (s) => stageOf(s) === '대학', run: (s) => paid(s, jobPay(s), '체력', '점심시간 내내 그릇을 날랐다. 끝나고 먹은 밥이 맛있었다.') },
+  // 정해진 일이 없을 때 받는 짧은 일감. 한 칸에 2012년 값으로 35만 원, 솜씨가 모자라면 절반. 월급 받는 사람과 대학원생은 주말 부업만 한다. 달마다 횟수가 정해져 있다.
+  { id: 'freelance', group: '과외 알바', label: '단기 일감', stress: 3, show: (s) => stageOf(s) === '사회인' && !hasWork(s), req: (s) => gigLimit(s, 3, '이번 달 단기 일감은 다 떨어졌습니다.'), run: (s) => countGig(s) ?? paid(s, tierOf(Math.max(s.stats.지능, s.stats.인맥)) >= 2 ? gigPay(s) : gigPay(s) / 2, '인맥', '맡은 일을 마감에 맞춰 넘겼다. 다음 일을 소개받았다.') },
+  { id: 'side_job', group: '과외 알바', label: '주말 부업', stress: 5, show: (s) => stageOf(s) === '사회인' && hasWork(s) && !s.free?.on, req: (s) => gigLimit(s, 2, '이번 달 주말은 다 썼습니다.'), run: (s) => countGig(s) ?? paid(s, Math.round((200000 * 1.03 ** (s.year - 2012)) / 10000) * 10000, '체력', '토요일 하루를 물류 창고에서 보냈다. 장갑을 벗으니 손금이 까맸다.') },
 ];
 
 // ───────── 학교 ─────────
@@ -63,7 +69,7 @@ const SCHOOL = [
   // 임시 결정: 초등 모임 내용은 합창·달리기 두 가지로 시작한다.
   { id: 'choir', group: '학교', label: '합창 모임', stress: -3, show: (s) => stageOf(s) === '초등', req: noVac, run: (s) => { s.fame += 0.5; up(s, '매력', 1.3); return '음악실에 모여 입을 맞췄다. 후렴에서 소리가 하나로 모였다.'; } },
   { id: 'runclub', group: '학교', label: '달리기 모임', stress: -4, show: (s) => stageOf(s) === '초등', req: noVac, run: (s) => { s.fame += 0.5; up(s, '체력', 1.8); return '방과 후 운동장을 함께 돌았다. 마지막 바퀴에서 서로 밀어 주었다.'; } },
-  { id: 'work_office', group: '학교', label: '회사', show: (s) => stageOf(s) === '사회인', route: { tab: '회사' } },
+  { id: 'work_office', group: '학교', label: '일자리와 회사', show: (s) => stageOf(s) === '사회인', route: { tab: '회사' } },
 ];
 // CA: 중학교 특별활동. 3월마다 바꾼다.
 export const CA = {
@@ -140,6 +146,17 @@ const OTHER = [
   { id: 'other_academy', group: '다른 학교', label: '학원 수업', cost: (s) => (stageOf(s) === '고등' ? 80000 : 50000), stress: 3, show: (s) => isOpen('다른 학교', stageOf(s)),
     run: (s) => { if (enrolled(s)) s.study = Math.min(100, s.study + studyGain(s) * 0.8); up(s, '지능', 1.4); return meetText(s, '학원', 0.45, '학원 수업을 들었다. 쉬는 시간에 다른 학교 아이들과 매점 앞에서 컵떡볶이를 먹었다.'); } },
 ];
+
+// ───────── 한빛과학고 연구 과제: 고1부터. 여섯 번 채우면 기록이 남고 미국 대학 지원의 활동 기록이 된다 ─────────
+export const LAB_TOTAL = 6;
+SCHOOL.push({ id: 'project_lab', group: '학교', label: '연구 과제', stress: 3, req: noVac,
+  show: (s) => enrolled(s) && stageOf(s) === '고등' && s.school.고등 === '한빛과학고',
+  run: (s) => {
+    s.labWork = (s.labWork ?? 0) + 1; up(s, '지능', 1.7); bumpSmall(s, 't06', 1);
+    if (s.flags.f_c17) bumpSmall(s, 'c17', 1);
+    if (s.labWork === LAB_TOTAL) { s.flags.연구과제 = true; return '연구 보고서의 마지막 쪽을 채웠다. 도은숙 선생님이 노트를 끝까지 넘겨 보고 이름을 적어 주셨다.'; }
+    return s.labWork > LAB_TOTAL ? '끝낸 보고서에서 남은 질문을 골라 다시 실험했다. 노트가 한 권 더 늘었다.' : '실험을 되풀이하고 값을 노트에 옮겨 적었다. 어제와 다른 숫자가 나와 이유를 찾았다.';
+  } });
 
 // ───────── 고등학교 동아리 연습 ─────────
 const CLUB_TEXT = { 밴드부: '합주실에서 같은 소절을 열 번 넘게 맞췄다. 마지막에는 박자가 딱 맞았다.', 방송부: '점심 방송 대본을 쓰고 녹음했다. 내 목소리가 스피커로 나오니 어색했다.', 농구부: '코트를 몇 바퀴 돌고 슛 연습을 했다. 손바닥이 얼얼했다.', 댄스부: '거울 앞에서 동작을 맞췄다. 땀이 바닥에 떨어졌다.', 만화부: '콘티를 짜고 펜 선을 다듬었다. 선배가 이번 컷은 좋다고 했다.', 과학반: '실험 순서를 바꿔 다시 해 봤다. 이번에는 예상한 값이 나왔다.', 연극부: '대본 리딩을 했다. 대사가 조금씩 입에 붙었다.', 봉사부: '복지관 어르신들 말벗이 되어 드렸다. 돌아올 때 사탕을 한 줌 받았다.' };
@@ -350,6 +367,8 @@ const ABROAD = [
 ];
 const ALL = [...BASIC, ...ABROAD, ...WORK, ...SCHOOL, ...ELECTION_ACTIONS, ...DRESS_ACTIONS, ...NETWORK, ...MEET_ACTIONS, ...FLEX_ACTIONS, ...PLAY_ACTIONS, ...OTHER, ...OFFICE_ACTIONS];
 const BY_ID = new Map(ALL.map((a) => [a.id, a]));
+// 직장·대학원·프리랜서 모듈이 자기 활동을 넣는다. 두 번 불러도 한 번만 들어간다.
+export function addActions(list) { for (const a of list) if (!BY_ID.has(a.id)) { ALL.push(a); BY_ID.set(a.id, a); } }
 const costOf = (a, s) => (typeof a.cost === 'function' ? a.cost(s) : a.cost ?? 0);
 
 function check(s, a) {
@@ -367,7 +386,7 @@ function check(s, a) {
 export function listActions(s, group) {
   return ALL.filter((a) => (!group || a.group === group) && (!a.show || a.show(s))).map((a) => {
     const c = check(s, a);
-    return { id: a.id, group: a.group, label: a.label, cost: costOf(a, s), upkeep: a.upkeep ?? null, branch: a.branch ?? null, level: a.level ?? null, icon: a.icon ?? null, kind: a.kind ?? null, at: a.at ?? null, route: a.route ?? null, free: !!a.free, ok: c.ok, why: c.why ?? null, need: c.need ?? null };
+    return { id: a.id, group: a.group, label: a.label, cost: costOf(a, s), upkeep: a.upkeep ?? null, branch: a.branch ?? null, level: a.level ?? null, icon: a.icon ?? null, kind: a.kind ?? null, at: a.at ?? null, route: a.route ?? null, gives: a.gives ?? null, free: !!a.free, ok: c.ok, why: c.why ?? null, need: c.need ?? null };
   });
 }
 export const canAction = (s, id) => { const a = BY_ID.get(id); return a ? check(s, a) : LOCK('없는 활동입니다.'); };
@@ -397,7 +416,9 @@ export function previewAction(s, id) {
   const c = JSON.parse(JSON.stringify(s));
   c.stress = 50; // 0이나 100에 걸려 변화가 잘리지 않게 가운데서 잰다
   dry = true;
-  try { const f = runWithEffects(c, a).effects; return { stats: f.stats, gains: f.gains, stress: f.stress }; } finally { dry = false; }
+  try { const f = runWithEffects(c, a).effects; return { stats: f.stats, gains: f.gains, stress: f.stress }; }
+  catch { return null; } // 지금 할 수 없는 일(맡은 의뢰가 없는데 의뢰 하기 등)은 미리 볼 것이 없다. 화면은 그대로 열려야 한다
+  finally { dry = false; }
 }
 const GROUP_WHY = { 놀기: '학생 때만 열립니다.', '다른 학교': '고등학교부터 열립니다.', 꾸미기: '고등학교부터 열립니다.', 만남: '고등학교부터 열립니다.', 플렉스: '고등학교부터 열립니다.', '인맥 관리': '대학부터 열립니다.' };
 // 홈의 9개 버튼: 이름, 시기별 이름, 잠금, 세부 목록.
@@ -407,7 +428,7 @@ export function groups(s) {
     const open = isOpen(name, st);
     const actions = open ? listActions(s, name) : [];
     const blocked = open && inArmy(s) && !actions.some((a) => a.ok);
-    return { name, label: inArmy(s) && name === '학교' ? '부대' : labelOf(name, st), open: open && !blocked, why: !open ? GROUP_WHY[name] ?? null : blocked ? '복무 중에는 할 수 없습니다.' : null, actions };
+    return { name, label: inArmy(s) && name === '학교' ? '부대' : name === '학교' && st === '사회인' ? workLabel(s) : labelOf(name, st), open: open && !blocked, why: !open ? (inArmy(s) ? '복무 중에는 할 수 없습니다.' : GROUP_WHY[name] ?? null) : blocked ? '복무 중에는 할 수 없습니다.' : null, actions };
   });
 }
 // 옛 버튼(act)용: 그 갈래에서 지금 할 수 있는 첫 항목. 없으면 첫 항목.

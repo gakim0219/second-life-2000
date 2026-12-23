@@ -20,7 +20,7 @@ function loadScene(ctx, params) {
     const base = eventById(params.event); if (!base) return null;
     const e = sceneEvent(s, base);
     const list = choicesOf(s, e).filter((c) => !c.hidden).map((c) => ({ ...c, tone: statCond(e.choices[c.i].when) ? 'sun' : '' }));
-    return { title: e.title, who: e.who, text: e.text, bg: e.bg, cast: e.cast, kin: e.kin, place: storyPlaceOf(s, e), canDefer: true, beats: beatsOf(e), choices: list, had: !!e.choices?.length, pick: (i) => { const r = choose(s, e.id, i); return r.ok ? { ok: true, text: r.result, fx: effectText(r.effects) } : r; } };
+    return { title: e.title, who: e.who, text: e.text, bg: e.bg, cast: e.cast, kin: e.kin, noKin: e.noKin, place: storyPlaceOf(s, e), canDefer: true, beats: beatsOf(e), choices: list, had: !!e.choices?.length, pick: (i) => { const r = choose(s, e.id, i); return r.ok ? { ok: true, text: r.result, fx: effectText(r.effects) } : r; } };
   }
   const sc = love.pendingScenes(s).find((x) => x.id === params.love); if (!sc) return null;
   const list = (sc.choices ?? []).map((c, i) => ({ i, label: c.label, ok: c.ok !== false, why: c.why, cost: c.cost, tone: sc.kind === '연애' ? 'rose' : '' }));
@@ -59,6 +59,7 @@ function scene(ctx, params) {
   const choiceBtn = (c, k) => {
     const tone = c.ok ? toneOf(c, k) : 'locked';
     const chips = [c.cost && c.ok ? h('span', { className: 'chip', text: won(c.cost) }) : null,
+      c.odds && c.ok ? h('span', { className: 'chip odds', text: `${c.st} · ${c.odds}` }) : null, // 능력에 따라 성공과 실패가 갈리는 선택
       ...(!c.ok ? (c.chips?.length ? c.chips : [c.why ?? '지금은 고를 수 없습니다.']).map((t) => h('span', { className: 'chip lock', text: t })) : [])].filter(Boolean);
     return h('button', { className: `choice tone-${tone}`, disabled: !c.ok, on: { click: (e) => { e.stopPropagation(); pickAndGo(c.i, { ...c, tone }); } } },
       h('span', { className: 'glyph', 'aria-hidden': 'true', text: c.ok ? GLYPH[tone] : '' }),
@@ -82,7 +83,7 @@ function scene(ctx, params) {
       if (shownFor === 'cast') return;
       shownFor = 'cast'; stageEl.classList.toggle('pair', castCards.length > 1); stageEl.classList.toggle('trio', castCards.length > 2); stageEl.replaceChildren(...castCards); return;
     }
-    const kin = !hasCard ? kinOf(beat, d.who, d.kin).map((n) => [n, kinCard(n, st)]).filter(([, c]) => c) : [];
+    const kin = !hasCard && !d.noKin ? kinOf(beat, d.who, d.kin).map((n) => [n, kinCard(n, st)]).filter(([, c]) => c) : [];
     const key = kin.length ? kin.map(([n]) => n).join() : mainCard && (result != null || i >= showFrom) ? 'main' : '';
     if (key === shownFor) return;
     shownFor = key;
@@ -106,10 +107,10 @@ function scene(ctx, params) {
     const talks = beat.startsWith('"') && name; // 지문 안의 인용은 누가 말했는지 문장에 적혀 있다
     const mono = /^\s*[(（]/.test(beat);
     const showName = talks && !shownFor;
-    const textEl = h('button', { className: `beat-box${mono ? ' monologue' : talks ? '' : ' narration'}`, 'aria-label': last ? '대사' : '다음 대사', on: { click: (e) => { e.stopPropagation(); forward(); } } },
+    const textEl = h('button', { className: `beat-box${mono ? ' monologue' : talks ? '' : ' narration'}`, on: { click: (e) => { e.stopPropagation(); forward(); } } },
       showName ? h('b', { className: 'speaker', text: name }) : null,
       h('p', { text: beat }),
-      !last || !d.had ? h('span', { className: 'beat-more', 'aria-hidden': 'true', text: '›' }) : null);
+      !last || !d.had ? h('span', { className: 'beat-more', 'aria-hidden': 'true', text: '›' }) : null, last ? null : h('span', { className: 'sr', text: '다음 대사' }));
     const line = h('div', { className: 'beat-line' }, mono ? h('span', { className: 'self-face' }, mePic(s)) : null, textEl);
     const kids = [line];
     if (last && d.had) {

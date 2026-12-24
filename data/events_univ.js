@@ -155,6 +155,26 @@ const electTerm = (sex) => ({
   ],
 });
 
+// 부회장의 한 해. 예산과 회의 준비가 내 몫이다.
+const viceTerm = (sex) => [{
+  id: `u_vice_term_${SEX_KEY[sex]}`, title: '부회장의 책상',
+  text: '총학생회실 구석에 내 책상이 생겼다. 회장은 면담과 인터뷰로 자리를 비우는 날이 많다. 학과 대표들이 예산 배분표를 들고 줄을 섰다. 다들 자기 과가 가장 급하다고 한다.',
+  when: { year: SNU_YEAR[4][sex], month: 3, sex, flag: '부당선' },
+  choices: [
+    { label: '기준을 먼저 정해 붙여 둔다', effect: { stats: { 지능: 1 }, fame: 1 }, result: '학생 수와 지난해 쓴 돈을 표로 만들어 문에 붙였다. 줄이 반으로 줄었다.' },
+    { label: '한 과씩 끝까지 듣는다', effect: { stats: { 인맥: 1 }, fame: 1, stress: 2 }, result: '저녁을 거르고 열두 과를 만났다. 덜 받은 과에서도 고맙다는 말이 나왔다.' },
+  ],
+}, {
+  id: `u_vice_fall_${SEX_KEY[sex]}`, title: '회장이 흔들린 날',
+  text: '학교 측과의 협상이 길어지자 게시판에 회장을 탓하는 글이 올라왔다. 밤늦게 회장이 학생회실 바닥에 앉아 그만두고 싶다고 했다. 기자들은 내게도 전화를 걸어온다.',
+  when: { year: SNU_YEAR[4][sex], month: 9, sex, flag: '부당선' },
+  choices: [
+    { label: '옆에 앉아 끝까지 들어 준다', effect: { stats: { 인맥: 1 }, stress: 2 }, result: '새벽에 컵라면 두 개를 끓였다. 회장은 다음 날 협상장에 다시 나갔다.' },
+    { label: '협상 기록을 모두 공개하자고 한다', effect: { stats: { 지능: 1 }, fame: 2 }, result: '날짜별로 정리한 기록을 올렸다. 탓하는 글 아래에 고생했다는 댓글이 달리기 시작했다.' },
+    { label: '다음 협상에는 내가 나간다', effect: { stats: { 매력: 1 }, fame: 3, stress: 3 }, result: '회장 대신 맨 앞자리에 앉았다. 요구를 세 가지로 줄이자 두 가지가 받아들여졌다.' },
+  ],
+}];
+
 // ---------- C. 대동제(봄 무대) ----------
 const STAGE_KIND = {
   노래: { label: '노래·밴드 무대에 지원한다', need: ['매력'], y: '첫 소절부터 목소리가 안정됐다. 후렴에서 객석이 따라 불렀다.', n: '가사를 한 줄 놓쳤다. 다음 소절에서 숨을 고르고 끝까지 불렀다.' },
@@ -1365,7 +1385,7 @@ for (const e of life) if (NO_OFFICE[e.id]) { const base = e.text; e.textOf = (s)
 const clubFairRetry = [clubRetry(SNU, 2009, 3), clubRetry(NIT, 2009, 9)];
 const clubYear2Events = [clubYear2(SNU, 2009, 4), clubYear2(NIT, 2009, 10)];
 const electionEvents = [election(SNU, '여'), election(SNU, '남'), election(NIT, '여'), election(NIT, '남')];
-const electTermEvents = [electTerm('여'), electTerm('남')];
+const electTermEvents = [electTerm('여'), electTerm('남'), ...viceTerm('여'), ...viceTerm('남')];
 
 export default [
   ...snuScenes, ...mitScenes,

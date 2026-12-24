@@ -105,3 +105,6 @@ body.has-nav .bar{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));pa
 .meet-rift{border-left:4px solid var(--up)}.meet-rift p{margin:0}.meet-mend{display:grid;justify-items:start;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;text-align:left;align-items:center}.meet-mend small{grid-column:1/-1;opacity:.75}
 .meet-bg .face,.trip-face .face{position:relative;display:inline-grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid #6c6754;color:var(--gold)}
 .meet-bg .face b,.trip-face .face b{font-size:1rem;font-weight:700}.meet-bg .face img,.trip-face .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.face .who-pic{position:absolute;inset:0}/* 가족 사진. 인물 화면을 거치지 않고 열어도 보이게 여기 둔다 */
+.meet-who{position:relative;display:inline-block;flex:none}.meet-feel{position:absolute;right:-7px;top:-9px;font-style:normal;font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px #000a);font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.face.cold img,.person-pic.cold img{filter:saturate(.4) brightness(.82)}.mate.cold{color:var(--up)}

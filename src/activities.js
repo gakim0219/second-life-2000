@@ -339,7 +339,7 @@ for (const [branch, items] of Object.entries(FLEX)) items.forEach(([label, cost,
     },
     run: (s) => {
       up(s, FLEX_STAT[branch], FLEX_BASE[i]);
-      s.stress = Math.max(0, s.stress - FLEX_RELIEF[i]);
+      addStress(s, -FLEX_RELIEF[i]);
       s.flexCount[branch] = (s.flexCount[branch] ?? 0) + 1;
       if (owned) s.owned.push({ id, label, upkeep, since: ym(s) });
       return FLEX_TEXT[branch];

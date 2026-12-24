@@ -1,6 +1,6 @@
 // 능력치 상세. 홈에서는 시트로, 다른 화면에서는 ctx.go('stat')로 연다. 스타일은 home.css에 있다.
 import { h, pips } from '../ui.js';
-import { statViews, UNLOCKS, TIER_MAX, STATS } from '../rules.js';
+import { statViews, UNLOCKS, TIER_MAX, STATS, stageOf } from '../rules.js';
 import { homeBrief } from '../activities.js';
 
 const TIER_FROM = [0, 51, 101, 151, 176, 201, 251];
@@ -25,7 +25,8 @@ function content(s, focus) {
     h('div', { className: 'card stack' },
       h('div', { className: 'row between' }, h('span', {}, '피곤함 ', h('b', { className: 'num', text: `${b.tired} / 100` })), h('span', { className: 'sub', text: `한 달 활동 칸 ${b.capacity}개` })),
       tiredBar(b.tired),
-      h('p', { className: 'small sub', text: b.tiredFull ? '다음 달 활동 칸이 절반으로 줄어듭니다.' : '100이 되면 다음 달 활동 칸이 절반으로 줄어듭니다.' })),
+      h('p', { className: 'small sub', text: b.tiredFull ? '다음 달 활동 칸이 절반으로 줄어듭니다.' : '100이 되면 다음 달 활동 칸이 절반으로 줄어듭니다.' }),
+      stageOf(s) === '사회인' ? h('p', { className: 'small sub', text: '50을 넘으면 회사에서 맡은 일의 결과가 나빠지고, 70을 넘으면 더 나빠집니다. 가벼운 쉼은 한 달에 몇 번까지만 잘 듣습니다. 휴식, 연차, 여행은 언제나 듣습니다.' }) : null),
     order.map((v) => section(s, v)));
 }
 export function openStat(ctx, focus) {

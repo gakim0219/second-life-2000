@@ -1,4 +1,5 @@
 // 졸업 뒤의 일 화면: 회사, 구직, 면접, 대학원, 프리랜서 작업실. 규칙은 job.js·grad.js·free.js에서 받기만 한다.
+import { TIRED, TIRED_BAD } from '../rules.js';
 import { meetPanel } from './meet.js';
 import { h, won, photo, bgInto } from '../ui.js';
 import { stageOf } from '../rules.js';
@@ -74,11 +75,12 @@ function office(ctx, s) {
   const cur = tab ?? 'work';
   const body = cur === 'work' ? [
     t ? h('section', { className: `panel jb-task${t.done ? ' done' : ''}` }, h('div', { className: 'row between' }, h('small', { className: 'jb-tag', text: '이달에 맡은 일' }), h('b', { className: 'num', text: t.done ? '끝냈다' : `${t.did} / ${t.need}` })), h('b', { className: 'jb-task-t', text: t.label }), h('span', { className: 'jb-steps', 'aria-hidden': 'true' }, Array.from({ length: t.need }, (_, i) => h('i', { className: i < t.did ? 'on' : '' })))) : null,
+    s.stress >= TIRED ? h('p', { className: 'sub small', text: s.stress >= TIRED_BAD ? '많이 피곤하다. 지금 하는 일은 결과가 나쁘게 나오기 쉽다. 쉬거나 연차를 쓸 때다.' : '조금 지쳤다. 맡은 일에 실수가 섞이기 시작한다.' }) : null,
     rooms(ctx, s, officeRooms(s), team),
   ] : cur === 'me' ? [
     v ? h('section', { className: 'panel stack' }, h('div', { className: 'row between' }, h('h2', { text: `다음 직급 · ${v.next}` }), v.ok ? h('span', { className: 'chip jb-good', text: '조건을 채웠다' }) : null), v.rows.map(needRow), h('p', { className: 'sub small', text: '해마다 1월 평가에서 정해집니다. S와 A를 받으면 근무 기간이 짧아집니다.' }), s.month === 12 && t && !t.done ? h('p', { className: 'jb-note', text: '이번 달에 맡은 일을 남기면 평가 점수가 내려갑니다.' }) : null) : h('p', { className: 'panel', text: '회사에서 오를 수 있는 가장 높은 자리다.' }),
     h('section', { className: 'panel stack' }, h('h2', { text: '일하는 태도' }), h('p', { className: 'sub small', text: '한 번 정하면 바꿀 때까지 달마다 이대로 일합니다.' }),
-      h('div', { className: 'jb-tones' }, Object.entries(job.TONES).map(([k, x]) => h('button', { type: 'button', 'aria-pressed': String(n.tone === k), on: { click: () => done(ctx, job.setTone(s, k)) } }, h('b', { text: TONE_NAME[k] }), h('small', { text: x.text }), h('small', { className: 'jb-tone-x', text: TONE_FX[k] }))))),
+      h('div', { className: 'jb-tones' }, Object.entries(job.TONES).map(([k, x]) => h('button', { type: 'button', 'aria-pressed': String(n.tone === k), on: { click: () => done(ctx, job.setTone(s, k)) } }, h('b', { text: TONE_NAME[k] }), h('small', { text: x.text }), h('small', { className: 'jb-tone-x', text: `${TONE_FX[k]} · ${loadWord(job.workLoad(s, k))}` }))))),
     crew(ctx, '함께 일하는 사람', team),
     h('section', { className: 'panel stack' }, h('h2', { text: '회사에서의 나' }), [['올해 성과', n.perf], ['팀의 신뢰', n.trust], ['업무 실력', n.skill]].map(([label, now]) => h('div', { className: 'jb-need' }, h('span', { className: 'jb-need-l', text: label }), h('span', { className: 'jb-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${now}%` })), h('span', { className: 'num jb-need-v', text: String(Math.round(now)) }))),
       n.grades.length ? h('div', { className: 'row wrap jb-grades' }, n.grades.slice(-8).map((g) => h('span', { className: `chip num g-${g.g}`, text: `${g.y} ${g.g}` }))) : h('p', { className: 'sub', text: '첫 평가는 새해 1월에 나온다.' })),
@@ -97,7 +99,8 @@ function office(ctx, s) {
 const planned = (ctx, text, ask, sub, label, run) => h('section', { className: 'panel row between jb-plan' }, h('span', { text }), h('button', { type: 'button', className: 'btn', text: label, on: { click: () => confirm(ctx, ask, sub, label, () => done(ctx, run())) } }));
 const nextJob = (ctx, s) => (s.job.next ? planned(ctx, `${ym(s.job.next.at)}부터 ${s.job.next.name}에 나갑니다.`, `${s.job.next.name}에 가지 않을까`, '합격이 없던 일이 된다. 다시 지원할 수는 있다.', '합격을 포기한다', () => job.cancelNext(s)) : null);
 const TONE_NAME = { 무난: '무난하게', 야근: '늦게까지', 사람: '사람 먼저', 칼퇴: '제때 퇴근' };
-const TONE_FX = { 무난: '성과가 조금 오른다', 야근: '성과가 많이 오르고 피곤하다. 활동 칸이 줄어든다', 사람: '사이와 신뢰가 오른다', 칼퇴: '활동 칸이 하나 늘고 성과가 내려간다' };
+const loadWord = (v) => (v >= 20 ? '매우 피곤하다' : v >= 11 ? '피곤하다' : v >= 7 ? '조금 피곤하다' : '덜 피곤하다');
+const TONE_FX = { 무난: '성과가 조금 오른다', 야근: '성과가 많이 오른다. 활동 칸이 줄어든다', 사람: '사이와 신뢰가 오른다', 칼퇴: '활동 칸이 하나 늘고 성과가 내려간다' };
 const hotOf = (s) => (s.job?.offers?.length ?? 0) + (s.job?.applied ?? []).filter((a) => a.step === '면접').length;
 
 // ───────── 구직 ─────────

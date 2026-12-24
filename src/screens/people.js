@@ -64,11 +64,12 @@ export function tagOf(s, id) {
 export function face(id, s, cls = '', met = false) {
   const known = met || knows(s, id) || !!(s.love?.people?.[id] || s.partner?.id === id);
   const first = known ? [...nameOf(id)][0] : '?';
-  return h('span', { className: `face ${cls} ${known ? '' : 'new'}`.trim(), 'aria-hidden': 'true' }, h('b', { text: first }), photoOf(id, s));
+  return h('span', { className: `face ${cls} ${known ? '' : 'new'} ${s.rift?.[id] ? 'cold' : ''}`.trim(), 'aria-hidden': 'true' }, h('b', { text: first }), photoOf(id, s));
 }
 // 사귀는 사람은 이름 옆에 표시한다(사용자 지시 2026-11-16).
 export function mateMark(s, id) {
   const t = s.partner?.id === id ? (s.partner.married ? '배우자' : '연인') : s.crush?.partner?.id === id ? '연인' : null;
+  if (s.rift?.[id]) return h('em', { className: 'mate cold', text: t ? `💢 ${t}과 서먹함`.replace('자과', '자와') : '💢 서먹함' }); // 다툰 사이
   return t ? h('em', { className: 'mate', text: `♥ ${t}` }) : null;
 }
 // 고등학생 때 아는 또래는 학교가 달라도 마음을 쌓을 수 있다(사용자 지시 2026-11-16). 조건은 crush.canBe가 본다.
@@ -219,7 +220,7 @@ function renderPerson(ctx, { id, here = false } = {}) {
   const named = known || !!loved;
   return h('div', { className: 'person' },
     h('button', { className: 'nav-back', on: { click: () => ctx.back() } }, '‹ 돌아가기'),
-    h('div', { className: 'person-pic' }, pic ?? h('b', { text: named ? [...nameOf(id)][0] : '?' })),
+    h('div', { className: `person-pic${s.rift?.[id] ? ' cold' : ''}` }, pic ?? h('b', { text: named ? [...nameOf(id)][0] : '?' })),
     h('div', { className: 'panel person-card stack' },
       h('div', { className: 'stack person-head' },
         h('div', { className: 'person-title' }, h('div', { className: 'person-name' }, h('h1', { text: named ? (isSis(id) ? sisName(s) : nameOf(id)) : '처음 보는 얼굴' }), mateMark(s, id), named ? detailBtn(ctx, s, id) : null),

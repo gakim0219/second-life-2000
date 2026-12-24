@@ -9,14 +9,16 @@ function sheet(ctx, paint) {
   const body = h('div', { className: 'stack meet-sheet' }), close = ctx.sheet(body);
   const redraw = () => body.replaceChildren(...[paint(redraw, close)].flat(Infinity).filter(Boolean)); redraw(); return close;
 }
-const scene = (s, bg, ids) => bgInto(h('div', { className: 'meet-bg' }, ids.map((id) => face(id, s, 'lg', true))), bg);
+// 얼굴 곁의 표정. 사진은 그대로 두고 지금 마음만 얹는다.
+const FEEL = { good: ['😊', '웃는다'], ok: ['🙂', '편안하다'], flat: ['😐', '덤덤하다'], bad: ['😣', '마음이 상했다'], rift: ['💢', '아직 서먹하다'] };
+const scene = (s, bg, ids, feel = null) => bgInto(h('div', { className: 'meet-bg' }, ids.map((id) => { const f = FEEL[feel ?? (s.rift?.[id] ? 'rift' : '')]; return h('span', { className: 'meet-who' }, face(id, s, 'lg', true), f ? h('i', { className: 'meet-feel', role: 'img', 'aria-label': `${meets.nameOf(id)} ${f[1]}`, text: f[0] }) : null); })), bg);
 const verdict = (r) => h('div', { className: `panel meet-result ${r.result ?? (r.won ? 'good' : 'flat')}`, role: 'status' }, h('p', { text: r.text }));
 
 // ───────── 함께하기 ─────────
 function meetSheet(ctx, id, act) {
   const s = ctx.s, d = meets.sceneFor(s, id, act); let r = null; if (!d) { ctx.toast('지금은 할 이야기가 없습니다.'); return; }
   sheet(ctx, (redraw, close) => (r
-    ? [scene(s, d.bg, [id]), h('h2', { text: d.title }), h('p', { text: r.scene }), verdict(r), btn('확인', close, 'main')]
+    ? [scene(s, d.bg, [id], r.result), h('h2', { text: d.title }), h('p', { text: r.scene }), verdict(r), btn('확인', close, 'main')]
     : [scene(s, d.bg, [id]), h('span', { className: 'meet-place', text: `${meets.nameOf(id)} · ${act}${meets.ACTS[act].cost ? ` · ${won(meets.ACTS[act].cost)}` : ''}` }), h('h2', { text: d.title }), h('p', { text: d.text }),
       d.choices.map((label, i) => btn(label, () => { const x = meets.meet(s, id, act, d.id, i); if (!x.ok) { ctx.toast(x.why); close(); return; } r = x; ctx.markStats?.(); ctx.refresh(); redraw(); })), btn('오늘은 그만둔다', close, 'meet-quit')]));
 }
@@ -26,7 +28,7 @@ export function mendPanel(ctx, id, after) {
   return h('section', { className: 'panel stack meet-rift' }, h('h3', { text: '다툰 뒤' }), h('p', { text: line }),
     meets.mendOptions(s, id).map((o) => h('button', { type: 'button', className: 'btn meet-mend', disabled: !o.ok, on: { click: () => {
       const r = meets.mend(s, id, o.key); if (!r.ok) { ctx.toast(r.why); return; } ctx.markStats?.(); ctx.refresh(); after?.();
-      sheet(ctx, (_, close) => [scene(s, r.won ? ['cafe'] : ['rain-stop'], [id]), h('h2', { text: r.won ? '다시 마주 앉은 자리' : '아직은' }), verdict(r), btn('확인', close, 'main')]);
+      sheet(ctx, (_, close) => [scene(s, r.won ? ['cafe'] : ['rain-stop'], [id], r.won ? 'good' : 'rift'), h('h2', { text: r.won ? '다시 마주 앉은 자리' : '아직은' }), verdict(r), btn('확인', close, 'main')]);
     } } }, h('b', { text: o.label }), o.ok ? chip([o.slot ? '칸 1' : '칸 없이', o.cost ? won(o.cost) : null].filter(Boolean).join(' · ')) : chip(o.why, true), h('small', { text: o.sub }))));
 }
 // before: 이 판이 창 안에 있을 때 그 창을 닫는다. 닫지 않으면 지난 단추가 남는다.
@@ -65,7 +67,7 @@ function onTheWay(ctx, s) {
     const r = last, next = () => { last = null; if (!r.done) { again(); return; }
       const e = meets.endTrip(s); ctx.save?.(); ctx.markStats?.(); again();
       sheet(ctx, (_, close) => [scene(s, r.bg, []), h('h2', { text: `${e.place}${e.who ? ` · ${e.who}` : ''}` }), h('p', { text: e.line }), verdict({ result: e.rift ? 'bad' : e.grade, text: e.text }), btn('확인', close, 'main')]); };
-    return [scene(s, r.bg, r.who ? [r.who] : []), h('h2', { text: r.title }), h('p', { className: 'trip-text', text: r.scene }), btn(r.done ? '집으로 돌아온다' : '계속', next, 'main')];
+    return [scene(s, r.bg, r.who ? [r.who] : [], r.result), h('h2', { text: r.title }), h('p', { className: 'trip-text', text: r.scene }), btn(r.done ? '집으로 돌아온다' : '계속', next, 'main')];
   }
   const d = meets.tripScene(s);
   return [scene(s, d.bg, s.trip.ids), h('span', { className: 'meet-place', text: `${meets.PLACES.find((p) => p.id === s.trip.place).name} · ${meets.phaseName(s)}` }), h('h2', { text: d.title }), h('p', { className: 'trip-text', text: d.text }),

@@ -1,6 +1,6 @@
 // 상가의 가게들. 산 물건은 집에 남거나(가구·가전), 몸에 걸치거나, 취미가 되거나, 선물 주머니에 들어간다. 순수 함수, DOM 없음.
 // 활동 칸은 쓰지 않는다. 대신 같은 달에 여러 번 사도 기분과 능력은 한 번만 오른다. 명품(gear.js)과 전자기기(devices.js)는 자산 화면에 그대로 있다.
-import { stageOf, raise } from './rules.js';
+import { stageOf, raise, addStress } from './rules.js';
 import { inArmy } from './school.js';
 import { onCond, onEffect, onTokens, inRange, mon, roll } from './tokens.js';
 import * as love from './love.js';
@@ -47,9 +47,9 @@ export function buy(s, shop, id) {
   let extra = '';
   if (it.kind === '집') { const bad = shop === '중고 장터' && roll(s, `bad${id}`) < 0.15; p.own.push({ id, at: now, till: now + Math.round((it.life ?? 96) * (shop === '중고 장터' ? (bad ? 0.1 : 0.6) : 1)), used: shop === '중고 장터' || undefined }); extra = bad ? ' 집에 와서 보니 조금 삐걱거린다.' : ''; }
   if (it.kind === '옷') { p.fresh = now + 3; if (once('매력')) raise(s, '매력', it.v ?? 1); }
-  if (it.kind === '취미') { if (once(it.stat)) raise(s, it.stat, it.v ?? 1); if (once('쉼')) s.stress = Math.max(0, s.stress - 2); (p.hobby ??= {})[id] = now; }
-  if (it.kind === '먹거리' || it.kind === '반려') s.stress = Math.max(0, s.stress - (once(it.kind) ? it.v : 0.5));
-  if (it.kind === '아이' && s.partner?.married) { if (once('아이')) { s.partner.사이 = Math.min(100, (s.partner.사이 ?? 80) + 4); s.stress = Math.max(0, s.stress - 2); } }
+  if (it.kind === '취미') { if (once(it.stat)) raise(s, it.stat, it.v ?? 1); if (once('쉼')) addStress(s, -2); (p.hobby ??= {})[id] = now; }
+  if (it.kind === '먹거리' || it.kind === '반려') addStress(s, -(once(it.kind) ? it.v : 0.5));
+  if (it.kind === '아이' && s.partner?.married) { if (once('아이')) { s.partner.사이 = Math.min(100, (s.partner.사이 ?? 80) + 4); addStress(s, -2); } }
   if (it.kind === '선물') p.bag.push({ id, at: now, price: row.price });
   const gains = Object.fromEntries(Object.keys(before).filter((k) => s.stats[k] > before[k]).map((k) => [k, s.stats[k] - before[k]]));
   return { ok: true, text: `${it.done ?? it.note}${extra}`, gains, stress: Math.round((s.stress - tired) * 10) / 10, price: row.price };
@@ -75,7 +75,7 @@ export function gift(s, i, to) {
   const p = init(s), x = p.bag[i], it = x && itemOf(x.id), t = giftTargets(s).find((y) => y.id === to);
   if (!it) return { ok: false, why: '선물 주머니에 없는 물건입니다.' }; if (!t) return { ok: false, why: '지금 건넬 수 없는 사람입니다.' };
   if (t.done) return { ok: false, why: '이번 달에는 이미 선물했습니다.' };
-  p.bag.splice(i, 1); (s.love.gifted ??= {})[to] = mon(s); s.stress = Math.max(0, s.stress - 2);
+  p.bag.splice(i, 1); (s.love.gifted ??= {})[to] = mon(s); addStress(s, -2);
   if (to === '부모님') {
     s.bonds.부모님 = Math.max(75, Math.min(100, (s.bonds.부모님 ?? 75) + (['먹을 것', '입을 것', '꽃'].includes(it.cat) ? 4 : 3)));
     return { ok: true, tone: 'good', text: ['어머니가 뭐 이런 걸 사 왔느냐고 하면서 포장지를 곱게 접어 두셨다.', '아버지는 별말이 없으셨다. 다음 날 보니 벌써 쓰고 계셨다.', '저녁상에 반찬이 두 가지 늘었다. 부모님은 선물 이야기를 세 번 꺼내셨다.'][Math.floor(roll(s, `pg${it.id}`) * 3)] };

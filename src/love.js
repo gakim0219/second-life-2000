@@ -1,7 +1,7 @@
 // 연애·결혼. 순수 함수. DOM과 core.js를 쓰지 않는다. 근거: design/15_사회인_연애_결혼_가족.md, 08 4-6·4-7, 06 7장.
 // 달 넘김에는 main이 core.onMonth(love.onMonth)로 연결한다. 가족(family.js)과 엔딩 플래그도 여기서 함께 돈다.
 // 미성년 규칙: 주인공과 상대 모두 만 19세 이상 + 고교 졸업 뒤에만 후보가 된다. 고교 미팅은 친구끼리 어울리는 자리로 끝나고 후보를 만들지 않는다.
-import { charmTalk, tierOf, stageOf, gain, STRESS_MAX, lockStat as lockMin, jobAt, raise } from './rules.js';
+import { charmTalk, tierOf, stageOf, gain, STRESS_MAX, lockStat as lockMin, jobAt, raise, addStress } from './rules.js';
 import * as family from './family.js';
 import { registerNames, markEarly, syncFlags } from './ending.js';
 import { canAppear, hasAdultPhoto } from './cast.js';
@@ -456,7 +456,7 @@ export function date(s, id, act, opts = {}) {
   const r = dateReact(s, p, act, e, opts.fit);
   e.횟수 = (e.횟수 ?? 0) + 1;
   e.마지막 = ym(s);
-  s.stress = Math.max(0, s.stress - 3);
+  addStress(s, -3);
   gainCharm(s, 0.3);
   const married = !!(s.partner?.id === id && s.partner.married);
   if (married) {

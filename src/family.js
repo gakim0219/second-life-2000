@@ -2,6 +2,7 @@
 // 장면은 {id,title,text,who,choices:[{label,ok,why}]} 형식. pendingScenes로 받고 chooseScene으로 고른다.
 import { krNum } from './num.js';
 import { tierOf, stageOf, jobAt, gain, raise } from './rules.js';
+import { inArmy } from './school.js';
 import * as invest from './invest.js';
 import { setRecord } from './ending.js';
 import { afterParting } from './bonds.js';
@@ -132,6 +133,13 @@ export function syncHome(s) {
   return f.home;
 }
 // ---------- 사는 곳 ----------
+// 부모님 집에 살 때 보태는 생활비. 월급의 4분의 1, 많아도 80만원. 벌이가 없거나 내가 사 드린 집이면 내지 않는다.
+export const BOARD_MAX = 800000, BOARD_FLOOR = 1e7;
+export function boardOf(s) {
+  if (stageOf(s) !== '사회인' || inArmy(s) || s.parentsHome) return 0;
+  const n = s.job?.now; if (n) return Math.min(BOARD_MAX, Math.floor(n.salary / 12 * 0.25 / 10000) * 10000);
+  return (s.company || s.free?.on) && s.cash >= BOARD_FLOOR ? BOARD_MAX : 0;
+}
 // 성인이 되면 스스로 정한다. 부모님 집, 월세, 내가 산 집 중 하나다. 살지 않는 집은 월세를 받는다.
 const LUX_HOMES = new Set(['re04', 're07', 're12', 're25', 're32', 're39', 're45', 're46', 're47', 're49', 're50']);
 export const homeTypeOf = (id) => (id === 'W01' ? 'us' : /^W\d/.test(id) ? 'world' : LUX_HOMES.has(id) ? 'lux' : 'apt');
@@ -142,13 +150,13 @@ export function residenceOf(s) {
   const home = syncHome(s);
   if (home?.kind === '월세') return { key: 'rent', name: '월세 집', monthly: rentOf(s.year) };
   if (home?.kind === '매매') return { key: home.id, name: invest.nameOfAt(home.id, s) ?? '내 집', type: homeTypeOf(home.id) };
-  return { key: 'parents', name: parentsName(s) };
+  return { key: 'parents', name: parentsName(s), monthly: boardOf(s) };
 }
 export function residenceOptions(s) {
   const cur = residenceOf(s).key, married = !!spouse(s);
   const own = invest.isLoaded() ? invest.portfolio(s).holdings.filter((x) => x.cat === '부동산' || x.cat === '해외부동산') : [];
   return [
-    { key: 'parents', label: parentsName(s), note: married ? '결혼한 뒤에는 돌아갈 수 없습니다.' : '생활비가 들지 않습니다.', ok: !married },
+    { key: 'parents', label: parentsName(s), note: married ? '결혼한 뒤에는 돌아갈 수 없습니다.' : boardOf(s) ? `생활비로 매달 ${krNum(boardOf(s))}원을 보탭니다.` : '지금은 생활비가 들지 않습니다.', ok: !married },
     { key: 'rent', label: '월세 집', note: `매달 ${krNum(rentOf(s.year))}원`, ok: true },
     ...own.map((x) => ({ key: x.id, label: x.name, note: `${TYPE_LABEL[homeTypeOf(x.id)]} · 내가 산 집`, ok: true })),
   ].map((o) => ({ ...o, current: o.key === cur }));
@@ -361,6 +369,7 @@ export function onMonth(s) {
   for (const c of f.이전자녀) s.cash -= Math.round(childCost(s, c) / 2);
   syncHome(s);
   if (f.home?.kind === '월세') s.cash -= rentOf(s.year); // 혼자 살아도 낸다
+  else if (!f.home && !P) s.cash -= boardOf(s); // 부모님 집에 살면 생활비를 보탠다
   if (P) {
     const away = now - (P.마지막 ?? now);
     P.사이 = Math.max(0, P.사이 + (away > 2 ? -4 : 1));

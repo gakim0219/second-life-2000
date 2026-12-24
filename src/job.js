@@ -1,5 +1,5 @@
 // 직장: 채용 공고, 지원과 면접, 월급, 맡은 일, 평가와 승진, 이직과 퇴사. 순수 함수, DOM 없음. 설계: design/14, design/19.
-import { tierOf, stageOf, raise, addStress } from './rules.js';
+import { tierOf, stageOf, raise, addStress, tiredDrag } from './rules.js';
 import { inArmy, holidaysOf } from './school.js';
 import { onMonth as coreOnMonth } from './core.js';
 import { addActions } from './activities.js';
@@ -296,15 +296,17 @@ export const slotsAt = (s, n) => Math.max(2, TIERS[n.tier - 1].slots - (law52At(
 export const jobSlots = (s) => (s.job?.now ? slotsAt(s, s.job.now) : 0);
 // 근무 태도: 한 번 정하면 바꿀 때까지 달마다 그대로 간다. slot은 출근 칸에 더하는 값이다.
 export const TONES = {
-  무난: { slot: 0, perf: 1.5, stress: 3, text: '정해진 만큼 일한다' },
-  야근: { slot: 2, perf: 6, stress: 8, peer: -1, text: '늦게까지 남아 더 챙긴다' },
-  사람: { slot: 0, perf: 0, stress: 2, boss: 1.5, peer: 2, junior: 2, trust: 1.5, text: '옆 사람 일을 먼저 챙긴다' },
-  칼퇴: { slot: -1, perf: -2.5, stress: 0, boss: -1, text: '여섯 시에 가방을 든다' },
+  무난: { slot: 0, perf: 1.5, stress: 15, text: '정해진 만큼 일한다' },
+  야근: { slot: 2, perf: 6, stress: 25, peer: -1, text: '늦게까지 남아 더 챙긴다' },
+  사람: { slot: 0, perf: 0, stress: 16, boss: 1.5, peer: 2, junior: 2, trust: 1.5, text: '옆 사람 일을 먼저 챙긴다' },
+  칼퇴: { slot: -1, perf: -2.5, stress: 7, boss: -1, text: '여섯 시에 가방을 든다' },
 };
+// 한 달 출근의 피로. 직급이 오를수록 무겁고, 재택근무 때는 가볍다.
+export const workLoad = (s, tone = s.job.now.tone) => (TONES[tone].stress + Math.min(6, s.job.now.rank)) * (isRemote(s) ? 0.7 : 1);
 export function setTone(s, tone) { const n = s.job?.now; if (!n || !TONES[tone]) return no('다니는 회사가 없습니다.'); n.tone = tone; return { ok: true, text: `다음 달부터 이렇게 일한다. ${TONES[tone].text}.` }; }
 function toneMonth(s) { // 달을 넘길 때 태도의 몫. 야근이 다섯 달 넘게 이어지면 성과가 잘 안 오른다.
   const n = s.job.now, t = TONES[n.tone]; n.otRun = n.tone === '야근' ? (n.otRun ?? 0) + 1 : 0;
-  n.perf = clamp(n.perf + (n.otRun >= 5 ? t.perf * 0.3 : t.perf)); n.trust = clamp(n.trust + (t.trust ?? 0)); addStress(s, isRemote(s) ? t.stress * 0.7 : t.stress);
+  n.perf = clamp(n.perf + (n.otRun >= 5 ? t.perf * 0.3 : t.perf)); n.trust = clamp(n.trust + (t.trust ?? 0)); addStress(s, workLoad(s));
   for (const k of ['boss', 'peer', 'junior']) if (t[k]) n.rel[k] = clamp(n.rel[k] + t[k]);
 }
 const dayWork = (s, v, tr = 0) => { const n = s.job.now; n.perf = clamp(n.perf + v); n.trust = clamp(n.trust + tr); n.did += 1; };
@@ -325,7 +327,7 @@ const FLOOR_TEXT = {
   무난함: ['별말 없이 다음 일로 넘어갔다.', '늘 하던 만큼은 나왔다.', '정해진 시간에 맞춰 끝났다.'], 아쉬움: ['한 군데를 다시 해야 했다.', '하나를 빠뜨려 되돌아갔다.', '윗사람이 말없이 마무리를 고쳐 놓았다.'],
 };
 const FLOOR = ['조리', '미용', '패션', '생산·품질', '물류·구매', 'CS·운영'];
-function quality(s) { const n = s.job.now, r = roll(s, `ql${n.seq}`), v = tierOf(s.stats[DEPTS[n.dept].st]) * 0.09 + n.skill / 400 + r * 0.6 - n.rank * 0.03, q = QUALITY.find((x) => v >= x.min); const l = FLOOR.includes(n.dept) ? FLOOR_TEXT[q.word] : q.text; return { ...q, text: l[Math.floor(roll(s, `qt${n.seq}`) * l.length)] }; }
+function quality(s) { const n = s.job.now, r = roll(s, `ql${n.seq}`), v = tierOf(s.stats[DEPTS[n.dept].st]) * 0.09 + n.skill / 400 + r * 0.6 - n.rank * 0.03 - tiredDrag(s), q = QUALITY.find((x) => v >= x.min); const l = FLOOR.includes(n.dept) ? FLOOR_TEXT[q.word] : q.text; return { ...q, text: l[Math.floor(roll(s, `qt${n.seq}`) * l.length)] }; }
 export const JOB_ACTIONS = [
   { id: 'job_task', gives: ['성과', '윗사람과의 사이'], group: '학교', label: '맡은 일 하기', stress: 3, kind: 'job', at: 'desk', show: on, req: (s) => (taskInfo(s)?.done ? LOCK('이번 달에 맡은 일은 끝냈습니다.') : null),
     run: (s) => { const n = s.job.now, d = DEPTS[n.dept], t = taskInfo(s); up(s, d.st, 1.4); n.task.did += 1; n.skill = clamp(n.skill + 0.6); const end = n.task.did >= n.task.need; if (!end) { dayWork(s, 0.8); return t.step; } const q = quality(s); dayWork(s, q.perf, q.trust); n.rel.boss = clamp(n.rel.boss + q.boss); n.lastWork = q.word; return `${t.end} ${q.text}`; } },

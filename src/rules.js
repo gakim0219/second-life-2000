@@ -129,7 +129,18 @@ export const jobPay = (s) => minWage(s) * JOB_HOURS;
 export const PAY = { 초등: 5000, 중학: 10000, 고등: 60000, 대학: 250000, 사회인: 800000 };
 export const STRESS_MAX = 100;
 // 피곤함(s.stress) 변화의 공통 입구. 늘어나는 쪽만 체력 구간 배율을 받고, 줄어드는 쪽은 그대로 줄어든다.
-export const addStress = (s, d) => { s.stress = Math.min(STRESS_MAX, Math.max(0, s.stress + (d > 0 ? d * fatigueRate(s.stats.체력) * (s.gear?.fatigue ?? 1) : d))); };
+export const addStress = (s, d) => { s.stress = Math.min(STRESS_MAX, Math.max(0, s.stress + (d > 0 ? d * fatigueRate(s.stats.체력) * (s.gear?.fatigue ?? 1) : -easeOf(s, -d)))); };
+// 사회인은 수다, 커피, 군것질 같은 가벼운 쉼으로 한 달에 EASE_FULL까지만 제대로 풀린다. 그 뒤로는 4분의 1만 든다.
+// 휴식, 연차, 여행, 큰 소비처럼 한 번에 EASE_BIG 이상 풀리는 일은 줄지 않는다.
+export const EASE_FULL = 8, EASE_BIG = 9;
+function easeOf(s, v) {
+  if (v >= EASE_BIG || stageOf(s) !== '사회인') return v;
+  const at = s.year * 12 + s.month - 1, e = s.eased?.at === at ? s.eased : (s.eased = { at, sum: 0 }), full = Math.min(v, Math.max(0, EASE_FULL - e.sum));
+  e.sum += v; return full + (v - full) * 0.25;
+}
+// 피곤하면 맡은 일의 결과가 나빠진다. 50까지는 괜찮다.
+export const TIRED = 50, TIRED_BAD = 70;
+export const tiredDrag = (s) => (s.stress >= TIRED_BAD ? 0.14 : s.stress >= TIRED ? 0.06 : 0);
 
 // ───────── 잠금 칩 ─────────
 export const TIER_MIN = [0, 51, 101, 151, 176, 201, 251];

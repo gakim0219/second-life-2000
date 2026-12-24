@@ -97,3 +97,11 @@ body.has-nav .bar{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));pa
 .act-ico{grid-row:1/span 3;width:46px;height:46px;display:grid;place-items:center;border-radius:13px;font-size:25px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;background:#2a3446;border:1px solid var(--line)}
 .act.mid .act-ico{background:linear-gradient(145deg,#3b4a62,#28344a);border-color:#8fa3bd80}.act.top .act-ico{background:linear-gradient(145deg,#6a5428,#33280f);border-color:#f5d99d}.act.top .act-name{color:#f5d99d}
 .act-name{font-weight:600;font-size:13.5px}.act-name .ico-lock{margin-right:.3em}.act-chips{gap:4px}.act-why{justify-self:start;white-space:normal;border-radius:10px}
+/* 함께하기·화해(어느 화면에서나 열린다. src/screens/meet.js) */
+.meet-bg{min-height:210px;border-radius:18px;background-size:cover;background-position:center 58%;border:1px solid #4b5362;display:flex;align-items:flex-end;gap:8px;padding:12px}.meet-sheet{gap:10px}.meet-sheet h2,.meet-sheet p{margin:0}
+.meet-place{color:var(--sun);font-size:.84rem;font-weight:600}.meet-quit{opacity:.75}
+.meet-result{border-left:4px solid var(--leaf)}.meet-result.good{border-left-color:var(--rose)}.meet-result.flat{border-left-color:var(--line)}.meet-result.bad{border-left-color:var(--up)}
+.meet h3,.meet-rift h3{margin:0}.meet .sub{margin:0}.meet-act{display:grid;justify-items:center;gap:2px;padding:10px 4px;min-height:84px;text-align:center}.meet-act i{font-style:normal;font-size:24px;line-height:1.1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}.meet-act small{opacity:.75;font-size:.76rem}
+.meet-rift{border-left:4px solid var(--up)}.meet-rift p{margin:0}.meet-mend{display:grid;justify-items:start;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;text-align:left;align-items:center}.meet-mend small{grid-column:1/-1;opacity:.75}
+.meet-bg .face,.trip-face .face{position:relative;display:inline-grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid #6c6754;color:var(--gold)}
+.meet-bg .face b,.trip-face .face b{font-size:1rem;font-weight:700}.meet-bg .face img,.trip-face .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}

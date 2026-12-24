@@ -21,6 +21,9 @@ import { groups as actionGroups } from '../activities.js';
 import { icon } from './icons.js';
 import { isAdmin } from '../admin.js';
 import { nextStory } from '../../data/events_bonds.js';
+import { abroadOf } from '../away.js';
+import { meetPanel } from './meet.js';
+import * as meets from '../meets.js';
 import { SIS, sisName, sisAge, sisSchool, kinOptions, kinAct, carOptions, parentsCar, josa } from '../kin.js';
 
 // ───────── 인물 표 ─────────
@@ -76,13 +79,7 @@ function court(s, id, where) {
 }
 export const heartsEl = (n) => h('span', { className: 'hearts', role: 'img', 'aria-label': `하트 ${n}개`, text: '♥'.repeat(n) + '♡'.repeat(5 - n) });
 
-// 해외에 나가 있는 동안은 동네에서 만날 수 없다(design/08_인물_인생흐름). NIT 사람들은 같은 학교에 다닐 때만 만난다.
-const ABROAD = { c08: [200308, 201410, '미국'], c18: [200703, 999912, '미국'], c41: [202401, 999912, '캐나다'], c47: [201901, 999912, '호주'], c68: [201901, 999912, '싱가포르'] };
-export function abroadOf(s, id) {
-  const a = ABROAD[id]; if (a && YM(s) >= a[0] && YM(s) <= a[1]) return a[2];
-  if (ROSTER.NIT?.[id] !== undefined && !(enrolled(s) && s.school?.[stageOf(s)] === 'NIT')) return '해외';
-  return null;
-}
+export { abroadOf };
 const active = (id, school, s) => { const w = WINDOW[`${school}:${id}`]; return !w || (YM(s) >= w[0] && YM(s) <= w[1]); };
 // 이번 달 어디에 누가 있는가. 같은 저장·같은 달이면 늘 같다. 규칙 쪽에 일정이 없어 화면에서 정한다.
 export function crowd(s) {
@@ -177,8 +174,8 @@ function renderPerson(ctx, { id, here = false } = {}) {
   const abroad = abroadOf(s, id), where = whereOf(s, id);
   // 사람들 탭은 기록만 본다. 말을 걸려면 동네에서 그 사람을 찾아가야 한다.
   if (!here) {
-    actions.push(h('p', { className: 'sub person-away', text: abroad ? `지금은 ${abroad}에 있어 만날 수 없다.` : where ? `이번 달에는 ${PLACE_NAME[where]}에서 볼 수 있다. 동네에서 찾아가면 이야기할 수 있다.` : '이번 달에는 동네에서 보이지 않는다.' }));
-    if (!abroad && where) actions.push(h('button', { className: 'btn leaf', on: { click: () => ctx.go('map') } }, '동네로 가기'));
+    actions.push(h('p', { className: 'sub person-away', text: abroad ? `지금은 ${abroad}에 있어 만날 수 없다.` : meets.riftOf(s, id) ? '먼저 풀어야 다시 만날 수 있다.' : meets.options(s, id).length ? '연락해서 불러낼 수 있다.' : where ? `이번 달에는 ${PLACE_NAME[where]}에서 볼 수 있다. 동네에서 찾아가면 이야기할 수 있다.` : '이번 달에는 동네에서 보이지 않는다.' }));
+    if (!abroad && where && !meets.options(s, id).length) actions.push(h('button', { className: 'btn leaf', on: { click: () => ctx.go('map') } }, '동네로 가기'));
   } else if (known) {
     const gap = s.bondSeen?.[id] == null ? 0 : ym(s) - s.bondSeen[id];
     for (const a of v.actions) {
@@ -207,6 +204,8 @@ function renderPerson(ctx, { id, here = false } = {}) {
         o.label, chips ? h('span', { className: 'chip num', text: chips }) : null, !o.ok ? h('span', { className: 'chip lock', text: o.why }) : null));
     }
   }
+  // 어른이 되면 어디서든 불러내 밥을 먹고, 다투고, 화해하고, 함께 떠난다.
+  const together = known && !loved ? meetPanel(ctx, id) : null; if (together) actions.unshift(together);
   if (loved) actions.push(h('button', { className: 'btn rose', on: { click: () => ctx.go('love', { id }) } }, '만남 화면으로'));
   if (known && isPeer(id)) { court(s, id, where); const c = crushSection(ctx, id); if (c) actions.push(c); }
   // 멀리 있거나 동네에 안 보여도 연락 창으로는 닿는다.
@@ -357,6 +356,7 @@ function renderPeople(ctx) {
     contactBtn(ctx, s),
     h('div', { className: 'section-heading' }, h('span', { className: 'eyebrow', text: 'THE PEOPLE BESIDE ME' }), h('h1', { text: '곁에 있는 사람들' }), h('p', { text: `이번에는, 당연했던 시간을 놓치지 않기로 했다. 만난 사람 ${list.length}명.` })),
     meet?.open ? h('div', { className: 'grid2' }, link('heart', '만남', '만남 화면', () => ctx.go('love')), link('home', '가족', '돌보기', () => ctx.go('family'))) : null,
+    meets.isOpen(s) ? link('people', '여행과 모임', s.trip ? '이어서 본다' : '누구와 어디로 갈까', () => ctx.go('trip')) : null,
     ['대학', '사회인'].includes(stageOf(s)) ? oppCard(ctx) : null,
     friendHelps(s).length ? h('section', { className: 'stack card' }, h('h2', { text: '내가 아는 앞날' }), h('p', { className: 'sub', text: '그때 무너진 사람들이다. 지금이라면 말할 수 있다.' }),
       friendHelps(s).map((f) => h('div', { className: 'stack' }, h('b', { text: f.이름 ?? nameOf(f.id) }), helpBtn(ctx, f)))) : null,

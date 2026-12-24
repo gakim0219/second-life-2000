@@ -379,7 +379,7 @@ function check(s, a) {
   if (r) return r;
   if (a.route) return { ok: true };
   if (!a.free && s.used >= s.capacity) return LOCK('이번 달 활동 칸을 다 썼습니다.');
-  if (costOf(a, s) > s.cash) return LOCK('돈이 모자랍니다.');
+  if (costOf(a, s) > Math.max(0, s.cash)) return LOCK('돈이 모자랍니다.');
   return { ok: true };
 }
 // 지금 보일 항목 전부. 잠긴 것은 ok:false와 why/need가 붙는다. 화면은 why를 칩으로 그린다.

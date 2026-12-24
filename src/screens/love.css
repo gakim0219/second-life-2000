@@ -40,3 +40,5 @@
 .lv .btn .chip:not(.lock),.lv-sheet .btn .chip:not(.lock){background:none;border:0;color:inherit;opacity:.85;padding:0}
 .lv-av.teen{border-color:#f3a6c0;background:radial-gradient(circle at 50% 30%,#6b5a7a,#3a2f4a)}.lv-center{margin-inline:auto}
 .lv-teen{border-top:4px solid #f3a6c0}.lv-teen h2{margin:2px 0}.lv-chips{gap:6px;flex-wrap:wrap}.lv-tag.first{color:#ffd9e6;border-color:#f3a6c0aa;background:#3a2a36}
+
+.lv-date-bg{min-height:190px;border-radius:var(--r);background-size:cover;background-position:center 60%;border:1px solid #4b5362;display:flex;align-items:flex-end;padding:10px}

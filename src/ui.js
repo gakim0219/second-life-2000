@@ -1,11 +1,14 @@
 import { setCastPhotos, photoFits } from './cast.js';
 import { krNum } from './num.js';
+// '이(가)' 꼴의 조사를 앞 글자 받침에 맞춰 하나로 보인다. 화면에 그릴 때만 바꾸고 저장된 글은 그대로 둔다.
+const PAIR = { '은(는)': ['은', '는'], '는(은)': ['은', '는'], '이(가)': ['이', '가'], '가(이)': ['이', '가'], '을(를)': ['을', '를'], '를(을)': ['을', '를'], '과(와)': ['과', '와'], '와(과)': ['과', '와'], '(으)로': ['으로', '로'], '(이)라': ['이라', '라'] };
+export const tidyJosa = (t) => (typeof t === 'string' && t.includes('(') ? t.replace(/([가-힣])(은\(는\)|는\(은\)|이\(가\)|가\(이\)|을\(를\)|를\(을\)|과\(와\)|와\(과\)|\(으\)로|\(이\)라)/g, (_, c, p) => { const k = (c.charCodeAt(0) - 0xac00) % 28; return c + PAIR[p][k && !(p === '(으)로' && k === 8) ? 0 : 1]; }) : t);
 export const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
     else if (v === false || v == null) continue;
-    else if (k === 'text') e.textContent = v;
+    else if (k === 'text') e.textContent = tidyJosa(v);
     else if (k in e && k !== 'list') e[k] = v;
     else e.setAttribute(k, v);
   }

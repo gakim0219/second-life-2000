@@ -5,7 +5,8 @@ import * as free from './free.js';
 import * as army from './army.js';
 import { stageOf } from './rules.js';
 import { onMonth } from './core.js';
-import { laneOf } from './pace.js';
+import { laneOf, dropWhere } from './pace.js';
+import { meets as fits } from './events.js';
 import { uniGrade, inArmy } from './school.js';
 import * as invest from './invest.js';
 import { hireById } from './company.js';
@@ -24,12 +25,20 @@ import bizEvents2 from '../data/events_biz2.js';
 import bizEvents3 from '../data/events_biz3.js';
 import lifeEvents2 from '../data/events_life2.js';
 import shopEvents from '../data/events_shop.js';
-export { job, grad, free, laneOf };
+import loveEvents from '../data/events_love.js';
+import coupleEvents from '../data/events_couple.js';
+import spendEvents from '../data/events_spend.js';
+import leisureEvents from '../data/events_leisure.js';
+import peopleEvents from '../data/events_people.js';
+import * as meets from './meets.js';
+import * as romance from './romance.js';
+import * as shop from './shop.js';
+export { job, grad, free, laneOf, romance, shop, meets };
 // 대표로 일하는 이야기. 회장으로 물러난 뒤에는 나오지 않는다(물러난 뒤의 이야기는 events_biz3.js가 가린다).
 const running = (list) => list.map((e) => (e.pool === '창업' ? { ...e, when: { ...e.when, biz: { ...e.when?.biz, retired: false } } } : e));
-export const ADULT_EVENTS = [...careerEvents, ...workEvents, ...workEvents2, ...lifeEvents, ...taesanEvents, ...sillaEvents, ...campusEvents, ...gradEvents, ...freeEvents, ...running(bizEvents), ...running(bizEvents2), ...bizEvents3, ...lifeEvents2, ...shopEvents];
+export const ADULT_EVENTS = [...careerEvents, ...workEvents, ...workEvents2, ...lifeEvents, ...taesanEvents, ...sillaEvents, ...campusEvents, ...gradEvents, ...freeEvents, ...running(bizEvents), ...running(bizEvents2), ...bizEvents3, ...lifeEvents2, ...shopEvents, ...loveEvents, ...coupleEvents, ...spendEvents, ...leisureEvents, ...peopleEvents];
 // review.install() 뒤에 부른다. 월급이 이달 내역에 들어가려면 투자 모듈이 내역을 새로 연 다음이어야 한다.
-export function install() { job.install(); grad.install(); free.install(); army.install(); link(); onMonth(staffLeaves); }
+export function install() { job.install(); grad.install(); free.install(); army.install(); link(); romance.link(); shop.link(); meets.link(); onMonth(meets.monthly); onMonth(staffLeaves); onMonth(shop.monthly); onMonth(pruneLove); }
 
 // ───────── 대학·창업·생활 조건 ─────────
 const foundedAt = (c) => c.founded.year * 12 + c.founded.month - 1;
@@ -71,8 +80,10 @@ export function staffLeaves(s) {
   b.staff = b.staff.filter((x) => x !== m); (b.alumni ??= []).push(m.id); if (m.equity) b.equity += m.equity; s.log.push(`${first} 직원이 마지막 출근을 했습니다.`);
   return s;
 }
+// 미뤄 둔 연애 이야기는 그사이 헤어졌거나 새 사람이 생기면 치운다.
+export function pruneLove(s) { dropWhere(s, (e) => e.when?.love && !fits(s, { love: e.when.love })); return s; }
 // 홈의 '이번 달 할 일'에 넣을 줄. { tag, title, sub, done?, hot? }
-export const todos = (s) => (['대학', '사회인'].includes(stageOf(s)) ? [...army.todos(s), ...job.todos(s), ...free.todos(s), ...gradTodos(s), ...pathTodos(s)] : []);
+export const todos = (s) => (['대학', '사회인'].includes(stageOf(s)) ? [...army.todos(s), ...job.todos(s), ...free.todos(s), ...gradTodos(s), ...pathTodos(s), ...romance.todos(s), ...meets.todos(s)] : []);
 // 지금 길을 고르거나 준비해야 하는 때. screen: 눌렀을 때 열 화면(없으면 일 화면)
 function pathTodos(s) {
   const out = [], st = stageOf(s), j = s.job, idle = !j?.now && !j?.next && !s.grad?.next && !s.company && !inArmy(s);

@@ -278,6 +278,7 @@ export function canSend(s, id, app, act, { abroad = false } = {}) {
   if (!ACTS.includes(act)) return { ok: false, why: '없는 행동입니다.' };
   if (s.chat.n >= LIMIT) return { ok: false, why: '이번 달 연락을 다 썼습니다.' };
   if (s.chat.sent[id]) return { ok: false, why: '이번 달에는 이미 연락했습니다.' };
+  if (s.rift?.[id]) return { ok: false, why: '다툰 뒤라 서먹합니다. 먼저 풀어야 합니다.' };
   if (act === 'plan' && s.promises?.some((p) => p.id === id)) return { ok: false, why: '이미 약속이 있습니다.' };
   return { ok: true };
 }

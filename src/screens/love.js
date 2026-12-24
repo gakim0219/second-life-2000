@@ -1,10 +1,13 @@
 // 만남과 가족 화면. showMet은 인맥 관리 결과에서도 부를 수 있다.
-import { h, won, photo } from '../ui.js';
+import { h, won, photo, bgInto } from '../ui.js';
 import { stageOf } from '../rules.js';
 import * as love from '../love.js';
 import * as network from '../network.js';
 import * as invest from '../invest.js';
 import * as crush from '../crush.js';
+import * as romance from '../romance.js';
+import { bagSheet } from './shop.js';
+import { mendPanel } from './meet.js';
 
 const SLOT = '이번 달 활동 칸을 다 썼습니다.';
 const CSS = 'src/screens/love.css';
@@ -139,6 +142,22 @@ function celebSheet(ctx) {
 }
 
 // ---------- 아는 사람 ----------
+// 데이트 한 번: 장면을 보고 고르면 결과가 나온다. 장면이 없는 활동은 바로 결과로 간다.
+function dateSheet(ctx, id, act) {
+  const s = ctx.s, d = romance.dateScene(s, id, act), name = love.personOf(id).이름; let r = d ? null : love.date(s, id, act);
+  if (r && !r.ok) { ctx.toast(r.why); return; }
+  liveSheet(ctx, (redraw, close) => {
+    const bg = d?.bg ? bgInto(h('div', { className: 'lv-date-bg' }, avatar(id, name, s, 'big')), d.bg) : avatar(id, name, s, 'hero');
+    if (!r) return [bg, h('span', { className: 'lv-place', text: `${name} · ${act} · ${won(love.DATE_ACTIVITIES[act].cost)}` }), h('h2', { text: d.title }), h('p', { text: d.text }),
+      d.choices.map((label, i) => h('button', { type: 'button', className: 'btn lv-paper', text: label, on: { click: () => { const x = romance.dateWith(s, id, act, d.id, i); if (!x.ok) { ctx.toast(x.why); close(); return; } r = x; ctx.markStats(); ctx.refresh(); redraw(); } } })), // 능력치 알림이 결과 글을 가리지 않게 먼저 표시해 둔다
+      h('button', { type: 'button', className: 'btn', text: '오늘은 그만둔다', on: { click: () => { close(); personSheet(ctx, id); } } })];
+    const still = love.knownPeople(s).some((k) => k.person.id === id);
+    return [bg, h('h2', { text: d?.title ?? act }), r.scene ? h('p', { text: r.scene }) : null,
+      h('div', { className: `panel stack lv-result ${r.result ?? ''}`, role: 'status' }, h('p', { text: r.text }), r.reason ? h('p', { className: 'small', text: r.reason }) : null, r.news ? h('p', { className: 'small', text: r.news }) : null),
+      h('button', { type: 'button', className: 'btn main', text: '확인', on: { click: () => { close(); if (still) personSheet(ctx, id); } } })];
+  });
+  if (r) ctx.refresh();
+}
 function personSheet(ctx, id, firstNote) {
   const s = ctx.s; let result = firstNote ?? null;
   liveSheet(ctx, (redraw, close) => {
@@ -153,9 +172,10 @@ function personSheet(ctx, id, firstNote) {
       H.성격 ? h('p', { className: 'small', text: H.성격 }) : null,
       H.좋아하는것?.length ? h('p', { className: 'small' }, h('b', { text: '좋아하는 것 ' }), H.좋아하는것.join(', ')) : null,
       H.끝나는경우 ? h('p', { className: 'small lv-warn' }, h('b', { text: '조심할 것 ' }), H.끝나는경우) : null,
-      h('div', { className: 'row between' }, h('h3', { text: '같이 할 일' }), slots(s)),
-      h('div', { className: 'grid3 lv-dates' }, love.dateOptions(s, id).map((o) => h('button', { type: 'button', className: 'btn lv-date', disabled: !o.ok, on: { click: () => { result = love.date(s, id, o.act); if (!result.ok) { ctx.toast(result.why); result = null; return; } ctx.refresh(); redraw(); } } },
-        h('b', { text: o.act }), h('span', { className: 'small num', text: won(o.cost) }), o.ok ? null : lock(o.why)))),
+      s.rift?.[id] ? mendPanel(ctx, id, close) : [h('div', { className: 'row between' }, h('h3', { text: '같이 할 일' }), slots(s)),
+      h('div', { className: 'grid3 lv-dates' }, love.dateOptions(s, id).map((o) => h('button', { type: 'button', className: 'btn lv-date', disabled: !o.ok, on: { click: () => { close(); dateSheet(ctx, id, o.act); } } },
+        h('b', { text: o.act }), h('span', { className: 'small num', text: won(o.cost) }), o.ok ? null : lock(o.why)))), s.partner?.id === id ? h('button', { type: 'button', className: 'btn lv-paper', text: '🧳 둘이 여행 가기', on: { click: () => { close(); ctx.go('trip', { with: id }); } } }) : null],
+      h('button', { type: 'button', className: 'btn sun', text: `🎁 선물을 건넨다${romance.birthMonthOf(id) === s.month ? ' · 이번 달이 생일' : ''}`, on: { click: () => { close(); bagSheet(ctx, id); } } }),
       k.askOut ? h('button', { type: 'button', className: 'btn rose', disabled: !k.askOut.ok, on: { click: () => {
         const r = love.askOut(s, id); ctx.result(r.ok ? null : r); if (!r.ok) return;
         ctx.refresh(); close(); moment(ctx, id, p.이름, r.accepted ? '고백' : '거절', r.text);

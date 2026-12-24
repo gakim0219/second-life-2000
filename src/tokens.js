@@ -8,10 +8,10 @@ export function josa(word, pair) {
 const MAKERS = new Map();
 export const onTokens = (name, fn) => { MAKERS.set(name, fn); }; // fn(s) → { boss: {id, name} | '이름' }
 // 지금 그 자리에 아무도 없을 때(지난 이야기를 다시 볼 때) 쓰는 말.
-const FALL = { me: '나', co: '회사', dept: '부서', rank: '직급', boss: '팀장', peer: '동기', junior: '후배', task: '맡은 일', prof: '지도교수', lab1: '연구실 선배', lab2: '연구실 동기', school: '학교', client: '의뢰인', kind: '일', oldco: '전 회사' };
+const FALL = { pal: '친구', foe: '친구', lover: '그 사람', crush: '그 사람', meet: '그 사람', ex: '그 사람', kid: '아이', pet: '우리 집 식구', me: '나', co: '회사', dept: '부서', rank: '직급', boss: '팀장', peer: '동기', junior: '후배', task: '맡은 일', prof: '지도교수', lab1: '연구실 선배', lab2: '연구실 동기', school: '학교', client: '의뢰인', kind: '일', oldco: '전 회사' };
 export function tokensOf(s) {
   const out = { me: { name: s?.name ?? FALL.me } };
-  if (s) for (const fn of MAKERS.values()) Object.assign(out, fn(s) ?? {});
+  if (s) for (const fn of MAKERS.values()) { const got = fn(s); if (got) Object.defineProperties(out, Object.getOwnPropertyDescriptors(got)); } // 게으른 이름 자리(get)를 그대로 옮긴다
   return out;
 }
 const RE = /\{([a-z]+\d?)(?::([^}]+))?\}/g;

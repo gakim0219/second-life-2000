@@ -83,3 +83,5 @@
 .hill-who .face{position:relative;display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid #6c6754;color:var(--gold)}
 .hill-who .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%}
 .hill-who-text{display:grid;min-width:0}.hill-who-text b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hill-who-text .sub{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.shop-doors .btn{display:grid;justify-items:center;gap:2px;padding:10px 4px;word-break:keep-all}.shop-doors .btn>span:first-child{font-size:1.3rem;line-height:1.3}

@@ -212,7 +212,7 @@ export function likeText(s, id) {
 const likeOf = (s, id) => (s.partner?.id === id ? s.partner : s.love.people[id]);
 
 function spend(s, cost, useSlot = true) {
-  if (s.cash < cost) return '돈이 모자랍니다.';
+  if (cost && s.cash < cost) return '돈이 모자랍니다.';
   if (useSlot && s.used >= s.capacity) return SLOT;
   s.cash -= cost;
   if (useSlot) s.used += 1;
@@ -255,7 +255,7 @@ export function canMeet(s, route, opts = {}) {
     if (L.lastIntro != null && ym(s) - L.lastIntro < 3) return { ok: false, why: '다음 소개는 3개월마다 옵니다.' };
   }
   if (route === '유명인' && opts.id && !candidates(s, '유명인').some((p) => p.id === opts.id)) return { ok: false, why: '지금은 닿을 수 없는 사람입니다.' };
-  if (s.cash < cost) return lockCash(s, cost);
+  if (cost && s.cash < cost) return lockCash(s, cost);
   if (s.used >= s.capacity) return { ok: false, why: SLOT };
   return { ok: true, cost };
 }
@@ -383,6 +383,10 @@ export const DATE_ACTIVITIES = {
   '공연·전시': { cost: 120000, words: ['공연', '전시', '미술', '음악', '콘서트', '밴드', '연극'] },
   책방: { cost: 30000, words: ['서점', '책', '도서관'] },
   운동: { cost: 50000, words: ['운동', '등산', '러닝', '수영', '골프', '테니스', '자전거', '요가'] },
+  카페: { cost: 15000, words: ['카페', '커피', '빵', '디저트', '베이커리', '차 '] },
+  집밥: { cost: 30000, words: ['요리', '집', '밥', '쿠킹'] },
+  놀이공원: { cost: 100000, words: ['놀이', '축제', '게임', '사진'] },
+  야구장: { cost: 40000, words: ['야구', '축구', '응원', '경기'] },
   여행: { cost: 500000, words: ['여행', '바다', '캠핑', '드라이브'] },
   선물: { cost: 200000, words: ['선물', '꽃', '문구'] },
   플렉스: { cost: 3000000, words: ['요트', '차 ', '드라이브', '골프', '리조트'] },
@@ -396,7 +400,8 @@ const TAG = [
 ];
 const endTag = (p) => (TAG.find(([, re]) => re.test(p.만남['끝나는 경우'] ?? ''))?.[0] ?? '말');
 const CHARM_RISK = [0.3, 0.2, 0.12, 0.07, 0.04, 0.02, 0.01];
-function dateReact(s, p, act, e) {
+// fit: 데이트 장면에서 고른 것이 상대 성향에 맞으면 1, 어긋나면 -1
+function dateReact(s, p, act, e, fit = 0) {
   const A = DATE_ACTIVITIES[act];
   const tag = endTag(p);
   const likes = `${(p.만남['좋아하는 것'] ?? []).join(' ')} ${p.만남.잘되면 ?? ''}`;
@@ -406,8 +411,10 @@ function dateReact(s, p, act, e) {
   if (tag === '약속') risk = s.used >= s.capacity - 1 || s.used / Math.max(1, s.capacity) >= 0.8 ? 0.5 : 0.05;
   if (tag === '건성') risk = s.stress >= 70 ? 0.5 : 0.05;
   if (tag === '음식' && act === '식사') risk = 0.25;
+  if ((s.shop?.fresh ?? 0) > ym(s)) risk *= 0.8; // 새로 산 옷(shop.js)
+  risk *= fit > 0 ? 0.4 : fit < 0 ? 1.5 : 1;
   if (chance(s, `date${p.id}${act}${s.used}${e.횟수 ?? 0}`) < risk) return 'bad';
-  if (liked) return 'good';
+  if (liked || fit > 0) return 'good';
   if (act === '플렉스') return grade(p) >= 2 || p.쓰임 === '사교모임' ? 'ok' : 'flat';
   return 'ok';
 }
@@ -440,13 +447,13 @@ export function dateHints(s, id) {
   const likes = p.만남['좋아하는 것'] ?? [];
   return { 좋아하는것: likes.slice(0, st), 끝나는경우: (st >= 2 || (e.나쁜 ?? 0) > 0) ? p.만남['끝나는 경우'] ?? '' : null, 성격: p.성격, 외모: p.외모, 백제대사: p.백제대사, 직업: jobAt(p.직업_2026, s.year) };
 }
-export function date(s, id, act) {
+export function date(s, id, act, opts = {}) {
   const c = canDate(s, id, act);
   if (!c.ok) return c;
   const p = personOf(id);
   const e = likeOf(s, id);
   spend(s, c.cost);
-  const r = dateReact(s, p, act, e);
+  const r = dateReact(s, p, act, e, opts.fit);
   e.횟수 = (e.횟수 ?? 0) + 1;
   e.마지막 = ym(s);
   s.stress = Math.max(0, s.stress - 3);
@@ -481,11 +488,16 @@ export function date(s, id, act) {
 }
 
 // ---------- 관계 ----------
+// 이야기에서 헤어질 때 쓴다.
+export function part(s, reason = '헤어짐') { if (!s.partner || s.partner.married) return; const n = s.partner.이름; closeRelation(s, s.partner.id, reason); s.stress = Math.min(100, s.stress + 8); say(s, `${n}과(와) 헤어졌습니다.`); }
+// 우연히 마주칠 수 있는 보통 사람들. 아직 모르는 사람만.
+export const strangers = (s) => (s.partner || locked(s) ? [] : DATES.filter((p) => ['소개팅', '헌팅'].includes(p.쓰임) && !s.love.people[p.id] && statOK(s, p) && eligible(s, p)));
 function closeRelation(s, id, reason) {
   s.love.closed[id] = reason;
   delete s.love.people[id];
   if (s.partner?.id === id) {
     const how = reason === '식음' ? '식음' : reason === '헤어짐' ? (s.partner.호감 >= 50 ? '좋게' : '식음') : '틀어짐';
+    s.love.last = { id, 이름: s.partner.이름, at: ym(s), how }; // 헤어진 뒤의 이야기가 쓴다
     s.partner = null; afterParting(s, id, how);
   }
 }
@@ -701,6 +713,7 @@ function arcDue(s) {
 // 주인공급 인물은 자기 장면, 나머지는 성향 장면.
 export const beatsOf = (p) => PERSONAL[p.id]?.beats ?? ARCS[arcOf(p)].beats;
 const wordsOf = (p) => ({ ...ARC_WORDS[arcOf(p)], ...(PERSONAL[p.id] ?? {}) });
+export const arcText = (s, p, t) => arcFill(s, p, t);
 const arcFill = (s, p, t) => t.replaceAll('{n}', p.이름).replaceAll('{job}', jobAt(p.직업_2026, s.year) || '맡은');
 const wedBeat = (p, key) => (key === 'crisis' ? CRISIS : key === '성향' ? ARC_MARRIED[arcOf(p)] : MARRIED.find((w) => w.key === key));
 function arcScene(s) {

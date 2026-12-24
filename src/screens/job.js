@@ -1,4 +1,5 @@
 // 졸업 뒤의 일 화면: 회사, 구직, 면접, 대학원, 프리랜서 작업실. 규칙은 job.js·grad.js·free.js에서 받기만 한다.
+import { meetPanel } from './meet.js';
 import { h, won, photo, bgInto } from '../ui.js';
 import { stageOf } from '../rules.js';
 import { listActions, homeBrief } from '../activities.js';
@@ -58,6 +59,7 @@ function mateSheet(ctx, m) {
     h('div', { className: 'row jb-mate-top' }, pic(m), h('div', {}, h('small', { className: 'sub', text: m.role }), h('h2', { text: m.name }), h('span', { className: 'chip', text: job.relWord(m.rel) }))),
     h('div', { className: 'jb-need' }, h('span', { className: 'jb-need-l', text: '사이' }), h('span', { className: 'jb-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${m.rel}%` })), h('span', { className: 'num jb-need-v', text: String(m.rel) })),
     m.good ? h('p', {}, h('b', { text: '잘하는 일 ' }), m.good) : null, m.weak ? h('p', {}, h('b', { text: '아쉬운 점 ' }), m.weak) : null,
+    meetPanel(ctx, m.id, close),
     h('button', { type: 'button', className: 'btn', text: '닫기', on: { click: close } })));
 }
 const crew = (ctx, title, list) => (list.length ? h('section', { className: 'panel stack' }, h('h2', { text: title }), h('div', { className: 'jb-crew' }, list.map((m) => h('button', { type: 'button', className: 'jb-mate', on: { click: () => mateSheet(ctx, m) } }, pic(m), h('span', {}, h('b', { text: m.name }), h('small', { text: `${m.role} · ${job.relWord(m.rel)}` }))))) ) : null);

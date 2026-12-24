@@ -38,7 +38,7 @@ export function schoolLeft(s) {
 const arcLen = new Map(); // 이어지는 이야기마다 다 보는 데 드는 달
 const spanOf = (lane, name) => { const k = `${lane}/${name}`; if (!arcLen.has(k)) { const gaps = {}; for (const e of poolAll(lane)) if (e.arc?.[0] === name && e.arc[1] > 1) gaps[e.arc[1]] = Math.min(gaps[e.arc[1]] ?? 99, e.gap ?? 3); arcLen.set(k, Object.values(gaps).reduce((a, b) => a + b, 0)); } return arcLen.get(k); };
 export function candidates(s, lane) {
-  const p = init(s), now = mon(s), left = lane === '일상' || lane === '군대' ? null : schoolLeft(s);
+  const p = init(s), now = mon(s), left = ['일상', '군대', '연애', '소비', '사람'].includes(lane) ? null : schoolLeft(s);
   return poolEvents(s, lane).filter((e) => {
     if (s.queue.includes(e.id)) return false;
     if (e.months && !e.months.includes(s.month)) return false;
@@ -80,6 +80,17 @@ export function dropStories(s, lane, ids = []) {
     undraw(s, e); return false;
   });
 }
+// 조건이 맞는 미룬 이야기를 치운다(처지가 바뀌어 더는 맞지 않을 때).
+export function dropWhere(s, test) { s.queue = s.queue.filter((id) => { const e = eventById(id); if (!e?.pool || !test(e)) return true; undraw(s, e); return false; }); }
+// 일과 따로 도는 생활: 연애와 소비, 친구. 일 이야기가 하나 나온 달에도 따로 뽑는다.
+function drawLife(s) {
+  if (inArmy(s) || s.queue.filter((id) => eventById(id)?.choices?.length).length >= 3) return null;
+  if (roll(s, 'life') >= (s.partner ? 0.68 : 0.6)) return null;
+  const lanes = [['연애', s.partner ? 3 : 2.5], ['소비', 1.6], ['사람', 1.8]].map(([l, w]) => [candidates(s, l), w]).filter(([l]) => l.length); if (!lanes.length) return null;
+  let r = roll(s, 'lifeLane') * lanes.reduce((a, [, w]) => a + w, 0), list = lanes[0][0]; for (const [l, w] of lanes) { list = l; r -= w; if (r <= 0) break; }
+  const p = init(s), weight = (e) => (e.w ?? 1) * (e.months ? 3 : 1) * (e.arc && e.arc[1] > 1 ? 3 : 1) * (p.last[e.id] != null ? 0.3 : 1);
+  let x = roll(s, 'lifePick') * list.reduce((a, e) => a + weight(e), 0); for (const e of list) { x -= weight(e); if (x <= 0) return e; } return list.at(-1);
+}
 // 회사를 접고 새로 차리면 앞 회사에서 이어지던 이야기는 거기서 끝난다.
 function freshBiz(s, p) {
   const b = s.company; if (!b) return; const key = `${b.name}#${b.founded.year}.${b.founded.month}`;
@@ -106,6 +117,8 @@ export function draw(s) {
     if (e.arc) p.arc[arcKey(s, e)] = { step: e.arc[1], at: mon(s) };
     s.queue.push(e.id); out.push(e.id);
   }
+  const life = drawLife(s);
+  if (life) { p.last[life.id] = mon(s); if (life.arc) p.arc[arcKey(s, life)] = { step: life.arc[1], at: mon(s) }; s.queue.push(life.id); out.push(life.id); }
   p.quiet = had + out.length ? 0 : p.quiet + 1;
   return out;
 }

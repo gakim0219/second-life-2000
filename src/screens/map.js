@@ -17,6 +17,8 @@ import { parentsCar } from '../kin.js';
 import { workLabel } from '../rules.js';
 import { canSeek } from '../job.js';
 import { todos as adultTodos } from '../adult.js';
+import * as shop from '../shop.js';
+import * as meets from '../meets.js';
 import { face, heartsEl, mateMark, crowd, nameOf, tagOf, photoOf, PLACE_NAME } from './people.js';
 
 // ───────── 지도 자료 ─────────
@@ -394,6 +396,12 @@ function hillPeople(ctx, s) {
       h('span', { className: 'face lg' }, h('b', { text: [...m.name][0] }), kinPhoto(m.pic, stageOf(s))),
       h('span', { className: 'hill-who-text' }, h('b', { text: m.name }), h('span', { className: 'sub', text: m.tag }))))));
 }
+// 상가의 가게들로 들어가는 문. 세일하는 가게를 먼저 알린다.
+function shopDoor(ctx, s) {
+  const list = shop.shopsOf(s), sale = list.filter((x) => shop.saleOf(s, x.id));
+  return h('section', { className: 'stack' }, h('h2', { text: '가게 둘러보기' }), sale.length ? h('p', { className: 'sub', text: `이번 달 세일: ${sale.map((x) => x.id).join(', ')}` }) : null,
+    h('div', { className: 'grid3 shop-doors' }, [...list, { id: '우리 집', icon: '🏠' }, { id: '선물 주머니', icon: '🎀' }].map((x) => h('button', { className: `btn${sale.includes(x) ? ' sun' : ''}`, on: { click: () => ctx.go('shop', { tab: x.id }) } }, h('span', { 'aria-hidden': 'true', text: x.icon }), h('span', { className: 'small', text: x.id })))));
+}
 function renderPlace(ctx, params = {}) {
   const s = ctx.s;
   const id = params.id;
@@ -432,6 +440,8 @@ function renderPlace(ctx, params = {}) {
       stories.map((t) => h('button', { className: `tale ${t.first ? '' : 'later'}`.trim(), on: { click: () => openStory(ctx, t) } },
         t.who && knows(s, t.who) ? face(t.who, s) : null,
         h('span', { className: 'tale-main' }, h('b', { text: t.title }), h('span', { className: 'small', text: t.first ? '지금 볼 수 있다' : '앞선 이야기 뒤에 이어진다' }))))) : null,
+    id === 'shop' && shop.isOpen(s) ? shopDoor(ctx, s) : null,
+    id === 'town' && meets.isOpen(s) ? h('button', { className: 'btn sun', on: { click: () => ctx.go('trip') } }, '🧳 여행과 모임', h('span', { className: 'chip', text: s.trip ? '이어서 본다' : '누구와 어디로 갈까' })) : null,
     inSchool ? racePanel(s) : null,
     id === 'hill' ? hillPeople(ctx, s) : null,
     h('section', { className: 'stack' }, h('h2', { text: `${place.name}에서 할 일` }),

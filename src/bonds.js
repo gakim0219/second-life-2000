@@ -129,6 +129,16 @@ const MATE_TEXTS = {
     대화: ['저녁을 먹고 식탁에 앉아 오래 이야기했다. 하루 중에 이 시간이 제일 좋다.', '장을 보러 나갔다가 동네를 한 바퀴 돌았다. 별일 없는 하루가 고마웠다.', '서로 요즘 걱정을 꺼내 놓았다. 같이 사는 사람이 있다는 게 든든했다.', '옛날 사진을 꺼내 보며 웃었다. 처음 만난 날 이야기는 서로 기억이 달랐다.'],
   },
 };
+// 어른이 된 뒤의 대화. 학교 이야기(쉬는 시간, 담임)가 나오지 않는다.
+const ADULT_TALK = {
+  peer: ['요즘 사는 이야기를 했다. 서로 피곤하다는 말로 시작해 다음에 또 보자는 말로 끝났다.', '길에 서서 이야기하다가 다리가 아파서 벤치에 앉았다. 한 시간이 지나 있었다.', '학교 다닐 때 이야기가 나왔다. 같은 일을 서로 다르게 기억하고 있었다.', '월급과 집값 이야기를 하다 둘 다 한숨을 쉬었다. 눈이 마주쳐 웃어 버렸다.', '별일 없느냐고 물었더니 별일이 있었다. 다 듣고 나니 해가 져 있었다.', '요즘 빠져 있는 것을 서로 하나씩 말했다. 하나도 겹치지 않았다.'],
+  elder: ['안부를 여쭈었다. 잘 지낸다는 말보다 밥은 먹었느냐는 말이 먼저 나왔다.', '지나온 이야기를 들었다. 짧은 말 속에 긴 세월이 들어 있었다.', '요즘 하는 일을 말씀드렸다. 고개를 끄덕이며 끝까지 들어 주셨다.', '함께 천천히 걸었다. 헤어질 때 어깨를 한 번 두드려 주셨다.'],
+};
+// 부모님과의 대화. 학생 때와 어른이 된 뒤가 다르다.
+const PARENT_TALK = {
+  young: ['오늘 학교에서 있었던 일을 이야기했다. 저녁 반찬이 하나 늘었다.', '텔레비전을 같이 보며 이런저런 이야기를 했다. 광고가 나올 때마다 말이 길어졌다.', '가게 이야기를 들었다. 손님이 두고 간 우산이 벌써 다섯 개라고 했다.', '과일을 깎아 먹으며 어릴 적 이야기를 들었다. 나는 기억이 안 나는 일이었다.'],
+  adult: ['요즘 어떻게 지내는지 이야기했다. 걱정할까 봐 뺀 이야기를 이미 알고 있는 눈치였다.', '식탁에 앉아 이웃 이야기를 들었다. 모르는 사람 이야기인데 자꾸 웃음이 났다.', '어디 아픈 데는 없느냐고 서로 물었다. 서로 없다고 했다.', '옛날 사진을 꺼내 봤다. 사진 속 부모님이 지금의 나와 비슷한 나이였다.', '별 이야기 없이 과일을 먹었다. 일어서려니 하나만 더 먹고 가라고 했다.'],
+};
 // 그달 그 행동의 글. place는 만난 장소(park·town·cafe·shop).
 // 여동생 미영과의 대화(사용자 지시 2026-11-16). 미영은 네 살 아래다.
 function sisTalk(s) {
@@ -143,6 +153,9 @@ export function talkText(s, id, kind, place) {
   if (M) return pickText(s, id, M);
   if (id === '미영') return pickText(s, id, sisTalk(s));
   const T = TEXTS[kind];
+  const grown = ['대학', '사회인'].includes(stageOf(s));
+  if (kind === '대화' && bondKey(id) === '부모님') return pickText(s, id, PARENT_TALK[grown ? 'adult' : 'young']);
+  if (kind === '대화' && grown) return pickText(s, id, ADULT_TALK[/^c\d/.test(id) ? 'peer' : 'elder']);
   if (kind === '대화') return pickText(s, id, inTerm(s) || stageOf(s) === '사회인' ? T.term : summer(s) ? T.summer : T.winter);
   if (kind === '놀기') { const winter = [12, 1, 2].includes(s.month); return pickText(s, id, [...(T[place] ?? []), ...(winter ? T.winter : []), ...T.any]); }
   return pickText(s, id, T);
@@ -154,6 +167,7 @@ function check(s, id, kind) {
   if (s.ended) return { ok: false, why: '이야기가 끝났습니다.' };
   if (s.flags?.군입대 && !s.flags?.전역 && s.army?.out !== s.year * 12 + s.month - 1) return { ok: false, why: '복무 중에는 휴가 때만 만날 수 있습니다.' };
   if (!knows(s, id)) return { ok: false, why: '아직 만난 적이 없는 사람입니다.' };
+  if (s.rift?.[id]) return { ok: false, why: '다툰 뒤라 서먹합니다.' }; // meets.js
   if (k.student && !minor(s)) return { ok: false, why: '학생 때 하던 일입니다.' };
   if (k.term && !inTerm(s)) return { ok: false, why: '방학 중에는 학교에 가지 않습니다.' };
   if (k.vac && inTerm(s)) return { ok: false, why: '방학 때 할 수 있습니다.' };
@@ -183,6 +197,7 @@ export function talk(s, id, kind = '대화', place = null) {
 export function promise(s, id) {
   if (!knows(s, id)) return { ok: false, why: '아직 만난 적이 없는 사람입니다.' };
   if (s.flags?.군입대 && !s.flags?.전역) return { ok: false, why: '복무 중에는 약속을 잡을 수 없습니다.' };
+  if (s.rift?.[id]) return { ok: false, why: '다툰 뒤라 서먹합니다.' };
   if (s.promises.some((p) => p.id === id)) return { ok: false, why: '이미 약속이 있습니다.' };
   s.promises.push({ id, at: ym(s) + 1 });
   return { ok: true, text: '다음 달에 보기로 했다. 달력에 작게 적어 두었다.' };

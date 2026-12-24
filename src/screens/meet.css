@@ -1,0 +1,10 @@
+.trip-head{gap:10px;align-items:center}.trip-head h1{margin:0;font-size:1.2rem}
+.trip-who{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}.trip-who::-webkit-scrollbar{display:none}
+.trip-face{flex:none;width:70px;display:grid;justify-items:center;gap:4px;padding:6px 2px;background:none;border:1px solid transparent;border-radius:14px;color:inherit}.trip-face[aria-pressed=true]{border-color:var(--sun);background:#e0b65a22}
+.trip-face small{font-size:.76rem;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trip-places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.trip-place{min-height:132px;padding:0;border-radius:16px;border:1px solid var(--line);overflow:hidden;background-size:cover;background-position:center 45%;display:flex;align-items:flex-end;text-align:left;color:#fff}
+.trip-place>span{width:100%;display:grid;gap:2px;padding:26px 10px 9px;background:linear-gradient(0deg,#0d1420f2,#0d1420a8 60%,transparent)}.trip-place small{font-size:.76rem;line-height:1.35;opacity:.92}
+.trip-place.on{outline:2px solid var(--sun);outline-offset:1px}.trip-place.off{filter:saturate(.45) brightness(.72)}
+.trip-text{font-size:1.02rem;line-height:1.7}.trip .meet-bg{min-height:300px}
+.trip-memo{display:flex;gap:12px;align-items:center;padding:10px}.trip-memo>i{flex:none;width:64px;height:78px;border-radius:12px;background-size:cover;background-position:center}.trip-memo>div{min-width:0}.trip-memo b,.trip-memo small{display:block}.trip-memo small{opacity:.75}.trip-memo p{margin:4px 0 0;font-size:.88rem}

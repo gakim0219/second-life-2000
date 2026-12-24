@@ -1,0 +1,12 @@
+/* 상가 가게 화면 전용 */
+.sh{padding-top:4px}.sh header h1{font-size:1.2rem;flex:1}.sh-cash{flex:none;max-width:46%;text-align:right}
+.sh-back{width:44px;height:44px;flex:none;font-size:1.5rem;line-height:1;border-radius:50%;background:var(--bg2);border:1px solid var(--line);color:var(--gold)}
+.sh .tabs button{position:relative;white-space:nowrap}.sh-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--up)}
+.sh-hero{min-height:170px;border-radius:18px;overflow:hidden;background-size:cover;background-position:center 62%;border:1px solid #4b5362;display:flex;align-items:flex-end}
+.sh-hero>div{width:100%;padding:34px 14px 12px;background:linear-gradient(0deg,#101724f2,#101724b0 55%,transparent)}.sh-hero p{margin:2px 0 0;font-size:.86rem}
+.sh-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}.sh-item.off{opacity:.62}
+.sh-ico{flex:none;width:44px;height:44px;display:grid;place-items:center;font-size:1.5rem;border-radius:12px;background:var(--bg2)}
+.sh-main{flex:1;min-width:0;display:grid;word-break:keep-all}.sh-price{flex:none;max-width:38%;display:grid;justify-items:end;text-align:right;font-size:.86rem}.sh-price em{font-style:normal;font-size:.72rem;color:var(--up)}
+.sh-big{font-size:3rem;line-height:1.2;text-align:center}.sh-line{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px}.sh-line span{color:var(--on2);flex:none}.sh-line b{text-align:right;min-width:0}
+.sh-tag{justify-self:start;color:var(--up)}.sh-result{text-align:center}.sh-chips{justify-content:center}.sh-result.good .sh-big{filter:drop-shadow(0 0 14px #e3abc7aa)}
+.sh-meter{height:10px;border-radius:6px;background:var(--bg2);overflow:hidden}.sh-meter i{display:block;height:100%;background:linear-gradient(90deg,var(--leaf),var(--gold))}

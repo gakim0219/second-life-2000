@@ -1,4 +1,4 @@
-// 전자기기와 차량. 부모님이 내 돈을 알고 이사까지 마치면 살 수 있다.
+// 전자기기와 차량. 핸드폰은 중학교, 노트북은 고등학교에 들어가면 내 돈으로 산다(사용자 승인 2026-12-25). 부모님과 일찍 이사했으면 그 전에도 산다.
 // 가게에는 그해까지 나온 제품 중 내가 가지지 않은 최근 것만 보인다(사용자 지시 2026-11-08). 산 것은 중고값으로 되팔 수 있다.
 // 항목은 [출시 해, 이름, 만원, 출시 달]. 출시 달부터 가게에 보인다(사용자 지시 2026-11-09). 값은 출시 당시 기본 모델의 대략값이다. 자산에 잡히지 않는 소비다. 노트북이 있으면 코딩 공부가 열린다.
 // 차량(국산·수입 고급차·슈퍼카)은 만 18세가 넘고 운전면허 시험에 붙어야 살 수 있다.
@@ -64,7 +64,8 @@ export function upkeepFor(kind, price) {
 export const UPKEEP_NOTE = { 요트: '선장·승무원 급여, 정박료, 정비비', 비행기: '조종사·승무원 급여, 격납고, 정비비' };
 const owned = (s) => (s.devices ??= []);
 const ymOf = (s) => s.year * 12 + s.month - 1;
-export const devicesOpen = (s) => !!s.parentsHome;
+export const OPEN_FROM = { 핸드폰: 200203, 노트북: 200503 };
+export const devicesOpen = (s) => !!s.parentsHome || s.year * 100 + s.month >= OPEN_FROM.핸드폰;
 export const hasLaptop = (s) => (s.devices ?? []).some((d) => d.kind === '노트북');
 export const myDevices = (s) => s.devices ?? [];
 export const ageOf = (s) => s.year - (s.birthYear ?? 1989);
@@ -115,6 +116,7 @@ export function takeLicense(s) {
 const showOf = (kind) => (DRIVE.has(kind) ? CAR_SHOW : SHOW);
 function gateOf(s, kind) {
   if (DRIVE.has(kind)) return carWhy(s);
+  if (OPEN_FROM[kind] && !s.parentsHome && s.year * 100 + s.month < OPEN_FROM[kind]) return kind === '노트북' ? '고등학생이 되면 살 수 있습니다.' : '중학생이 되면 살 수 있습니다.';
   if (UPKEEP_NOTE[kind] && ageOf(s) < LICENSE_AGE) return `만 ${LICENSE_AGE}세부터 살 수 있습니다.`;
   return null;
 }

@@ -78,6 +78,7 @@ export function render(ctx, params = {}) {
       h('span', { className: 'sh-ico', 'aria-hidden': 'true', text: row.it.icon }),
       h('span', { className: 'sh-main' }, h('b', { text: row.it.name }), h('span', { className: 'small sub', text: shop.effectLine(row.it) })),
       h('span', { className: 'sh-price' }, row.tag ? h('em', { text: row.tag }) : null, h('b', { className: 'num', text: won(row.price) })))) : h('p', { className: 'sub', text: '이번 달은 진열장이 비어 있다.' }),
+      [cur.bg].flat().includes('electro') ? h('button', { type: 'button', className: 'btn', text: '📱 핸드폰·노트북 보러 가기', on: { click: () => ctx.go('invest', { tab: '전자기기' }) } }) : null,
       h('p', { className: 'small sub', text: '진열은 달마다 바뀐다. 가게에서는 활동 칸을 쓰지 않는다.' }))
       : tab === '우리 집' ? homePanel(ctx, s) : bagPanel(ctx, s));
 }

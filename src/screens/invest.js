@@ -280,7 +280,7 @@ function renderInvest(ctx, params) {
   // 다른 화면에서 분류를 정해 들어올 때(집 사기 등). 다시 그릴 때는 고른 탭을 유지한다.
   if (params?.tab && !params.opened) {
     params.opened = true; ui.q = ''; ui.tab = params.tab;
-    ui.group = inv.MENU.실물.includes(params.tab) ? '실물' : '금융';
+    ui.group = inv.MENU.실물.includes(params.tab) || ['전자기기', '명품'].includes(params.tab) ? '실물' : '금융';
   }
   const body = h('div', { className: 'inv-body' });
   const paint = () => {

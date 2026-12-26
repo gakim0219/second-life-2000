@@ -4,7 +4,7 @@ import { h, won, bgInto, hasBg, kinPhoto } from '../ui.js';
 import { stageOf } from '../rules.js';
 import { raceOf } from '../election.js';
 import { placesOf, schoolPlacesOf, doAction, homeBrief, groups, listActions, storyPlaceOf, previewAction, effectText, FLEX_BRANCH_ICON, FLEX_ICON, ownedList, upkeepOf, releaseOwned, projectStatus } from '../activities.js';
-import { nextSchool, rankText, sizeOfRank, reportCard, fameLevel, calendar, examOf, examPending, enrolled, inArmy, isVacation } from '../school.js';
+import { nextSchool, rankText, sizeOfRank, reportCard, fameLevel, calendar, examOf, examPending, enrolled, inArmy, onPass, isVacation } from '../school.js';
 import { contestState } from '../contest.js';
 import { eventById } from '../events.js';
 import { bondStage, knows } from '../bonds.js';
@@ -444,7 +444,7 @@ function renderPlace(ctx, params = {}) {
         t.who && knows(s, t.who) ? face(t.who, s) : null,
         h('span', { className: 'tale-main' }, h('b', { text: t.title }), h('span', { className: 'small', text: t.first ? '지금 볼 수 있다' : '앞선 이야기 뒤에 이어진다' }))))) : null,
     id === 'shop' && shop.isOpen(s) ? shopDoor(ctx, s) : null,
-    id === 'town' && meets.isOpen(s) ? h('button', { className: 'btn sun', on: { click: () => ctx.go('trip') } }, '🧳 여행과 모임', h('span', { className: 'chip', text: s.trip ? '이어서 본다' : '누구와 어디로 갈까' })) : null,
+    id === 'town' && (!inArmy(s) || onPass(s)) ? h('button', { className: 'btn sun', on: { click: () => ctx.go('trip') } }, '🧳 여행', h('span', { className: 'chip', text: s.trip ? '이어서 본다' : '누구와 어디로 갈까' })) : null,
     inSchool ? racePanel(s) : null,
     id === 'hill' ? hillPeople(ctx, s) : null,
     h('section', { className: 'stack' }, h('h2', { text: `${place.name}에서 할 일` }),

@@ -357,7 +357,7 @@ function renderPeople(ctx) {
     contactBtn(ctx, s),
     h('div', { className: 'section-heading' }, h('span', { className: 'eyebrow', text: 'THE PEOPLE BESIDE ME' }), h('h1', { text: '곁에 있는 사람들' }), h('p', { text: `이번에는, 당연했던 시간을 놓치지 않기로 했다. 만난 사람 ${list.length}명.` })),
     meet?.open ? h('div', { className: 'grid2' }, link('heart', '만남', '만남 화면', () => ctx.go('love')), link('home', '가족', '돌보기', () => ctx.go('family'))) : null,
-    meets.isOpen(s) ? link('people', '여행과 모임', s.trip ? '이어서 본다' : '누구와 어디로 갈까', () => ctx.go('trip')) : null,
+    !inArmy(s) || onPass(s) ? link('people', '여행', s.trip ? '이어서 본다' : '누구와 어디로 갈까', () => ctx.go('trip')) : null,
     ['대학', '사회인'].includes(stageOf(s)) ? oppCard(ctx) : null,
     friendHelps(s).length ? h('section', { className: 'stack card' }, h('h2', { text: '내가 아는 앞날' }), h('p', { className: 'sub', text: '그때 무너진 사람들이다. 지금이라면 말할 수 있다.' }),
       friendHelps(s).map((f) => h('div', { className: 'stack' }, h('b', { text: f.이름 ?? nameOf(f.id) }), helpBtn(ctx, f)))) : null,

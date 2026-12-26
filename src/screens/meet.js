@@ -42,22 +42,50 @@ export function meetPanel(ctx, id, before) {
 }
 
 // ───────── 여행 ─────────
-let picked = { place: null, ids: [] };
+let picked = { place: null, ids: [], map: null };
+const MAPS = { world: ['세계', 'trip-map-world'], korea: ['우리나라', 'trip-map-korea'] };
+let mapLeft = null; // 세계 지도를 밀어 둔 자리. 다시 그려도 그대로 둔다.
+// 지도 위의 여행지. 세계 지도는 넓어서 옆으로 민다. 처음에는 우리나라가 가운데에 온다.
+function mapEl(s, map, been, again) {
+  // 아직 아무도 고르지 않은 학생에게는 부모님과 갔을 때를 기준으로 흐리게 한다.
+  const who = picked.ids.length || meets.ageKey(s) === 'a' ? picked.ids : ['아버지'];
+  const pin = (p) => {
+    const o = meets.canTrip(s, p.id, p.home && !who.length ? meets.companions(s).slice(0, 1).map((c) => c.id) : who), on = p.id === picked.place, el = h('button', { type: 'button', className: `trip-pin ${p.side ?? 'bottom'}${on ? ' on' : ''}${o.ok ? '' : ' off'}`, 'aria-pressed': String(on), 'aria-label': `${p.name}${been.has(p.id) ? ', 가 본 곳' : ''}${o.ok ? '' : `, ${o.why}`}`, on: { click: () => { picked.place = p.id; again(true); } } },
+      h('i', { 'aria-hidden': 'true', text: p.icon }), h('b', { text: `${p.name}${been.has(p.id) ? ' ✓' : ''}` }));
+    el.style.left = `${p.map[1]}%`; el.style.top = `${p.map[2]}%`; return el;
+  };
+  const go = (k, label, x, y) => { const el = h('button', { type: 'button', className: 'trip-pin here top', 'aria-label': `${label} 지도 보기`, on: { click: () => { picked.map = k; picked.place = null; again(); } } }, h('i', { 'aria-hidden': 'true', text: '📍' }), h('b', { text: label })); el.style.left = `${x}%`; el.style.top = `${y}%`; return el; };
+  const land = bgInto(h('div', { className: `trip-map ${map}` }, meets.PLACES.filter((p) => p.map[0] === map && !(p.home && meets.ageKey(s) !== 'a')).map(pin), map === 'world' ? go('korea', '우리나라', 43.1, 35) : null), [MAPS[map][1]]);
+  const box = h('div', { className: 'trip-land', tabIndex: 0, role: 'group', 'aria-label': `${MAPS[map][0]} 지도` }, land);
+  if (map === 'world') { box.addEventListener('scroll', () => { if (box.isConnected) mapLeft = box.scrollLeft; }, { passive: true }); const set = (n) => { if (box.isConnected && box.clientWidth) box.scrollLeft = mapLeft ?? box.scrollWidth * 0.431 - box.clientWidth / 2; else if (n) requestAnimationFrame(() => set(n - 1)); }; requestAnimationFrame(() => set(20)); }
+  return box;
+}
 function planView(ctx, s, params) {
-  if (params.with && !params.used) { params.used = true; picked = { place: picked.place, ids: [params.with] }; }
+  if (!params.used) { params.used = true; picked = { place: null, ids: params.with ? [params.with] : [], map: null }; mapLeft = null; } // 새로 들어오면 처음부터 고른다
   const who = meets.companions(s); picked.ids = picked.ids.filter((id) => who.some((c) => c.id === id));
-  const again = () => ctx.go('trip', params, { replace: true }), place = meets.PLACES.find((p) => p.id === picked.place), can = place ? meets.canTrip(s, place.id, picked.ids) : null;
+  // 고를 때마다 맨 위로 튀지 않게 보던 자리를 지키고, 갈 곳을 누르면 떠나는 단추까지 내려 준다.
+  const again = async (down = false) => {
+    const y = window.scrollY, x = document.querySelector('.trip-who')?.scrollLeft ?? 0; await ctx.go('trip', params, { replace: true }); window.scrollTo?.(0, y);
+    const w = document.querySelector('.trip-who'); if (w) w.scrollLeft = x; if (down) document.querySelector('.trip-go')?.scrollIntoView({ block: 'center' });
+  };
+  const place = meets.PLACES.find((p) => p.id === picked.place), can = place ? meets.canTrip(s, place.id, picked.ids) : null;
   const toggle = (id) => { if (picked.ids.includes(id)) picked.ids = picked.ids.filter((x) => x !== id); else if (picked.ids.length >= meets.TRIP_MAX) { ctx.toast(`${meets.TRIP_MAX}명까지 고를 수 있습니다.`); return; } else picked.ids = [...picked.ids, id]; again(); };
-  const album = meets.tripAlbum(s);
+  const kin = who.filter((c) => c.kind === 'k').map((c) => c.id), lover = who.find((c) => c.kind === 'l')?.id, age = meets.ageKey(s);
+  const same = (ids) => ids.length === picked.ids.length && ids.every((id) => picked.ids.includes(id));
+  const quick = [age === 'a' ? ['혼자', []] : null, lover ? ['둘이서', [lover]] : null, kin.length > 1 ? ['가족 다 같이', kin] : null].filter(Boolean);
+  const hint = picked.ids.length ? picked.ids.map(meets.nameOf).join(', ') : { k: '부모님과 함께 갈 수 있다.', t: '부모님과 가거나, 친구를 둘 이상 불러 간다.', a: '아무도 고르지 않으면 혼자 떠난다.' }[age];
+  const album = meets.tripAlbum(s), been = meets.visited(s), map = picked.map ?? (age === 'k' ? 'korea' : 'world');
+  const cost = place ? meets.tripCost(s, place.id, picked.ids) : 0, family = picked.ids.some((id) => kin.includes(id));
+  const payer = !place ? '' : age !== 'a' ? (cost ? `내 몫은 ${won(cost)}이다.` : '돈은 부모님이 내신다.') : place.home ? `장 보는 데 ${won(cost)}이 든다.` : family ? `가족 몫까지 내가 낸다. 모두 ${won(cost)}.` : `내 몫은 ${won(cost)}이다.`;
   return [
-    h('section', { className: 'stack' }, h('h2', { text: '누구와' }), h('p', { className: 'sub', text: picked.ids.length ? picked.ids.map(meets.nameOf).join(', ') : '아무도 고르지 않으면 혼자 떠난다.' }),
+    h('section', { className: 'stack' }, h('h2', { text: '누구와' }), h('p', { className: 'sub', text: hint }),
+      quick.length ? h('div', { className: 'row wrap trip-quick' }, quick.map(([label, ids]) => h('button', { type: 'button', className: 'btn', 'aria-pressed': String(same(ids)), text: label, on: { click: () => { picked.ids = [...ids]; again(); } } }))) : null,
       h('div', { className: 'trip-who' }, who.slice(0, 24).map((c) => h('button', { type: 'button', className: 'trip-face', 'aria-pressed': String(picked.ids.includes(c.id)), on: { click: () => toggle(c.id) } }, face(c.id, s, 'lg', true), h('small', { text: meets.nameOf(c.id) }))))),
-    h('section', { className: 'stack' }, h('h2', { text: '어디로' }), h('div', { className: 'trip-places' }, meets.PLACES.map((p) => {
-      const o = meets.canTrip(s, p.id, picked.ids), on = p.id === picked.place;
-      return bgInto(h('button', { type: 'button', className: `trip-place${on ? ' on' : ''}${o.ok ? '' : ' off'}`, 'aria-pressed': String(on), on: { click: () => { picked.place = p.id; again(); } } },
-        h('span', {}, h('b', { text: `${p.icon} ${p.name}` }), h('small', { text: `${won(meets.tripCost(s, p.id, picked.ids))} · 칸 ${p.slots}${o.ok ? '' : ` · ${o.why}`}` }))), p.bg);
-    }))),
-    place ? h('div', { className: 'panel stack trip-go' }, h('p', { text: `${place.name}. ${place.note}.` }), h('button', { type: 'button', className: 'btn main', disabled: !can.ok, on: { click: () => { const r = meets.startTrip(s, place.id, picked.ids); if (!r.ok) { ctx.toast(r.why); return; } picked = { place: null, ids: [] }; ctx.save?.(); ctx.go('trip', {}, { replace: true }); } } }, place.home ? '사람들을 부른다' : '떠난다', chip(can.ok ? `${won(can.cost)} · 칸 ${place.slots}` : can.why, !can.ok))) : null,
+    h('section', { className: 'stack' }, h('div', { className: 'row between' }, h('h2', { text: '어디로' }), h('small', { className: 'sub num', text: `가 본 곳 ${meets.PLACES.filter((p) => !p.home && been.has(p.id)).length}/${meets.PLACES.filter((p) => !p.home).length}` })),
+      h('div', { className: 'tabs' }, Object.entries(MAPS).map(([k, [label]]) => h('button', { type: 'button', 'aria-pressed': String(k === map), text: label, on: { click: () => { picked.map = k; picked.place = null; again(); } } }))),
+      mapEl(s, map, been, again)),
+    place ? h('div', { className: 'panel stack trip-go' }, bgInto(h('div', { className: 'trip-view' }), place.bg), h('h3', { text: `${place.icon} ${place.name}` }), h('p', { text: `${place.note}.` }), h('p', { className: 'sub', text: payer }),
+      h('button', { type: 'button', className: 'btn main', disabled: !can.ok, on: { click: () => { const r = meets.startTrip(s, place.id, picked.ids); if (!r.ok) { ctx.toast(r.why); return; } picked = { place: null, ids: [], map: null }; mapLeft = null; ctx.save?.(); ctx.go('trip', {}, { replace: true }); } } }, place.home ? '사람들을 부른다' : '떠난다', chip(can.ok ? `${cost ? won(cost) : '무료'} · 칸 ${place.slots}` : can.why, !can.ok))) : h('p', { className: 'sub', text: map === 'world' ? '지도를 옆으로 밀어 갈 곳을 누른다.' : '지도에서 갈 곳을 누른다.' }),
     album.length ? h('section', { className: 'stack' }, h('h2', { text: '다녀온 곳' }), album.slice(0, 12).map((a) => h('div', { className: 'panel trip-memo' }, bgInto(h('i', { 'aria-hidden': 'true' }), a.bg), h('div', {}, h('b', { text: `${a.year}년 ${a.month}월 · ${a.name}` }), h('small', { text: a.who }), h('p', { text: a.line }))))) : null];
 }
 let last = null; // 방금 고른 장면의 결과. 확인을 눌러야 다음 장면으로 간다.
@@ -75,7 +103,7 @@ function onTheWay(ctx, s) {
 }
 function tripScreen(ctx, params = {}) {
   const s = ctx.s; meets.init(s);
-  return h('div', { className: 'stack trip' }, h('header', { className: 'row trip-head' }, h('button', { type: 'button', className: 'nav-back', on: { click: () => ctx.back() } }, '‹ 돌아가기'), h('h1', { text: s.trip ? '함께 있는 시간' : '여행과 모임' })),
-    s.trip ? h('section', { className: 'stack' }, onTheWay(ctx, s).flat()) : meets.isOpen(s) ? planView(ctx, s, params) : h('p', { className: 'card', text: '어른이 된 뒤에 열립니다.' }));
+  return h('div', { className: 'stack trip' }, h('header', { className: 'row trip-head' }, h('button', { type: 'button', className: 'nav-back', on: { click: () => ctx.back() } }, '‹ 돌아가기'), h('h1', { text: s.trip ? '여행 중' : '여행' })),
+    s.trip ? h('section', { className: 'stack' }, onTheWay(ctx, s).flat()) : planView(ctx, s, params));
 }
 export const screens = { trip: tripScreen };

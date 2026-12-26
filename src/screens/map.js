@@ -4,7 +4,7 @@ import { h, won, bgInto, hasBg, kinPhoto } from '../ui.js';
 import { stageOf } from '../rules.js';
 import { raceOf } from '../election.js';
 import { placesOf, schoolPlacesOf, doAction, homeBrief, groups, listActions, storyPlaceOf, previewAction, effectText, FLEX_BRANCH_ICON, FLEX_ICON, ownedList, upkeepOf, releaseOwned, projectStatus } from '../activities.js';
-import { rankText, sizeOfRank, reportCard, fameLevel, calendar, examOf, examPending, enrolled, inArmy, isVacation } from '../school.js';
+import { nextSchool, rankText, sizeOfRank, reportCard, fameLevel, calendar, examOf, examPending, enrolled, inArmy, isVacation } from '../school.js';
 import { contestState } from '../contest.js';
 import { eventById } from '../events.js';
 import { bondStage, knows } from '../bonds.js';
@@ -150,8 +150,9 @@ function schoolCard(ctx, s) {
   return h('section', { className: 'panel stack school-card' },
     h('button', { className: 'row between sc-head', 'aria-expanded': String(cardOpen), on: { click: toggle } },
       h('span', { className: 'stack sc-title' },
-        h('b', { text: `${cal.school ?? cal.label}` }),
-        h('span', { className: 'sub', text: `${cal.vacation ? cal.vacationName : cal.term} · ${a} ${b} · ${c} ${d} · 인지도 ${fameLevel(s)}` })),
+        h('b', { text: cal.title }),
+        h('span', { className: 'sub', text: `${cal.vacation ? cal.vacationName : cal.term} · ${a} ${b} · ${c} ${d} · 인지도 ${fameLevel(s)}` }),
+        cal.next ? h('span', { className: 'sub', text: cal.next.done ? `${cal.next.when} · ${cal.school} 졸업` : `다음 학교 ${cal.next.name} · ${cal.next.when}` }) : null),
       h('span', { className: 'sc-fold', text: cardOpen ? '접기' : '펼치기' })), seekBtn,
     cardOpen ? h('div', { className: 'stack' },
       h('div', {}, h('div', { className: 'row between' }, h('span', { className: 'sub', text: `${card.current.term} 공부` }), h('b', { className: 'num', text: `${card.current.percent}%` })),
@@ -212,7 +213,7 @@ function lockReason(s) {
   const st = stageOf(s);
   if (inArmy(s)) return '복무 중에는 학교에 없다. 전역하면 다시 돌아온다.';
   if (st === '사회인') return '학교를 졸업했다. 지금은 일터와 동네에서 지낸다.';
-  if (!enrolled(s)) return st === '대학' && s.school?.대학 === 'NIT' ? '2008년 9월에 입학한다. 그때까지는 동네에서 지낸다.' : '지금은 학교에 다니지 않는다.';
+  if (!enrolled(s)) return st === '대학' && s.school?.대학 === 'NIT' ? 'NIT 입학 예정. 미국 대학은 가을에 새 학년을 시작해서 2008년 9월에 입학한다. 그때까지는 동네에서 지낸다.' : '지금은 학교에 다니지 않는다.';
   return null;
 }
 function pinButton({ ctx, s, x, y, label, ids, stories, lock, why, go }) {
@@ -245,7 +246,7 @@ function townMap(ctx, s, stories, people) {
       const list = SCHOOL_SPOTS.flatMap((k) => people[k] ?? []);
       const n = stories.filter((t) => SCHOOL_SPOTS.includes(t.place)).length;
       if (st === '사회인' || inArmy(s)) return pinButton({ ctx, s, x, y, label: workLabel(s), ids: [], stories: 0, go: () => ctx.go(workScreen(s)) });
-      return pinButton({ ctx, s, x, y, label: calendar(s).school ?? calendar(s).label, ids: list, stories: n, lock: !!lock, why: lock, go: () => ctx.go('map', { view: 'school' }, { replace: true }) });
+      return pinButton({ ctx, s, x, y, label: calendar(s).title, ids: list, stories: n, lock: !!lock, why: lock, go: () => ctx.go('map', { view: 'school' }, { replace: true }) });
     }
     return pinButton({ ctx, s, x, y, label: p.name, ids: people[p.id] ?? [], stories: stories.filter((t) => t.place === p.id).length, lock: !p.open, why: placeWhy(s, p.id, all), go: () => ctx.go('place', { id: p.id }) });
   });
@@ -273,10 +274,12 @@ function schoolMap(ctx, s, stories, people, peek) {
   if (peek && peek !== st) {
     if (idx < cur) return lockCard(`${s.school?.[peek] ?? peek}`, '이미 졸업한 학교다. 지금 학교로 돌아가자.');
     const [at, word] = SCHOOL_OPEN_AT[peek];
+    const nx = nextSchool(s);
+    if (nx && st !== '대학' && idx === cur + 1) return lockCard(nx.text, `${nx.when}이다. ${nx.done ? `${calendar(s).school} 졸업식도 마쳤다.` : `그때까지는 ${calendar(s).school}에 다닌다.`}`);
     return lockCard(word, `${ymText(at)}에 ${word}에 가면 열린다. 지금은 ${calendar(s).school ?? calendar(s).label}에 다닌다.`);
   }
   const lock = lockReason(s);
-  if (lock) return lockCard(calendar(s).label, lock);
+  if (lock) return lockCard(nextSchool(s)?.text ?? calendar(s).label, lock);
   const key = MAP_KEY[st];
   const pinsAt = SCHOOL_PINS[key];
   const pins = schoolPlacesOf(s).map((p) => {
@@ -302,7 +305,7 @@ function renderMap(ctx, params = {}) {
   const cur = LADDER.findIndex(([k]) => k === st);
   return h('div', { className: 'mapscreen stack' },
     h('div', { className: 'section-heading' }, h('span', { className: 'eyebrow', text: 'AROUND THE NEIGHBORHOOD' }), h('h1', { text: '오늘은 어디로 갈까?' }),
-      h('p', { text: `${view === 'town' ? '우리 동네' : view === 'seoul' ? '서울' : cal.school ?? cal.label} · ${s.year}년 ${s.month}월. 이름표를 누르면 그곳의 사람과 할 일이 보여요.` })),
+      h('p', { text: `${view === 'town' ? '우리 동네' : view === 'seoul' ? '서울' : cal.title} · ${s.year}년 ${s.month}월. 이름표를 누르면 그곳의 사람과 할 일이 보여요.` })),
     h('div', { className: 'tabs map-tabs' },
       h('button', { 'aria-pressed': String(view === 'town'), text: '동네', on: { click: () => setView('town') } }),
       st === '사회인'

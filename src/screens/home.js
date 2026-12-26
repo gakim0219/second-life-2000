@@ -8,7 +8,7 @@ import { slotPanel } from './saves.js';
 import { h, won } from '../ui.js';
 import { stageOf, STATS, ageOf, STEP, workLabel } from '../rules.js';
 import { jobLine, canSeek } from '../job.js';
-import { inArmy, onPass } from '../school.js';
+import { inArmy, onPass, nextSchool } from '../school.js';
 import { view as armyView } from '../army.js';
 import { groups, doAction, homeBrief, canRefill, refill, previewAction, effectText, FLEX_BRANCH_ICON } from '../activities.js';
 import { portfolio } from '../invest.js';
@@ -122,7 +122,7 @@ function home(ctx) {
     h('section', { className: 'h-hero' },
       backdrop(s, inArmy(s) && !onPass(s) ? [...armyRoom(s), 'army'] : 'home'), h('span', { className: 'h-shade', 'aria-hidden': 'true' }),
       h('div', { className: 'h-who' }, h('button', { className: 'h-face', 'aria-label': '내 사진 크게 보기', on: { click: () => zoomMe(s) } }, mePic(s)),
-        h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${inArmy(s) ? armyView(s).rank : stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
+        h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${inArmy(s) ? armyView(s).rank : nextSchool(s)?.text ?? stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
       h('button', { className: `h-money${flash.has('cash') ? ' flash' : ''}${Math.max(Math.abs(s.cash), p.assets, Math.abs(p.netWorth)) >= 1e12 ? ' long' : ''}`, 'aria-label': '자산 보기', on: { click: () => { ctx.stack.length = 0; goSafe(ctx, 'invest'); } } },
         [['현금', s.cash], ['자산', p.assets], p.debt > 0 ? ['부채', -p.debt] : null, ['순자산', p.netWorth]].filter(Boolean).map(([t, v]) => h('span', { className: t === '순자산' ? 'h-net' : '' }, h('i', { text: t }), h('b', { className: 'num', text: won(v) })))),
       h('div', { className: 'h-count' }, h('small', { text: '2026년 12월까지' }), h('b', { className: 'num', text: left }))),

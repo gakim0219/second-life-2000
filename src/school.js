@@ -34,6 +34,16 @@ export function enrolled(s) {
   if (st === '대학' && isMit(s) && s.year * 100 + s.month < 200809) return false;
   return true;
 }
+// 정해졌지만 아직 입학하지 않은 학교(사용자 지적 2026-12-26). 한국 학교는 3월, NIT는 9월에 입학한다.
+// done: 앞 학교를 이미 졸업했다(졸업식은 2월). 이때부터는 앞 학교 이름 대신 다음 학교를 앞세운다.
+export function nextSchool(s) {
+  const st = stageOf(s), t = s.year * 100 + s.month, f = s.flags ?? {};
+  const make = (name, at) => (name && t < at ? { name, at, done: st === '대학' || t === Math.floor(at / 100) * 100 + 2 || t >= 200802, text: `${name} 입학 예정`, when: `${Math.floor(at / 100)}년 ${at % 100}월 입학` } : null);
+  if (st === '초등') return t >= 200201 ? make(s.school?.중학, 200203) : null;
+  if (st === '중학') return f.고교확정 ? make(s.school?.고등, 200503) : null;
+  if (st === '고등') return f.대학확정 ? make(s.school?.대학, isMit(s) ? 200809 : 200803) : null;
+  return st === '대학' && isMit(s) ? make('NIT', 200809) : null;
+}
 export function isVacation(s) {
   const st = stageOf(s);
   if (st === '사회인') return false;
@@ -222,14 +232,14 @@ export function calendar(s) {
   const st = stageOf(s);
   const vac = st === '사회인' ? null : VACATION[st];
   const v = isVacation(s);
-  const notes = [];
+  const notes = [], next = nextSchool(s), school = s.school?.[st] ?? null;
   const n = noltoOf(s.year, s.month);
   if (['고등'].includes(st) && n === 1) notes.push('이번 달 넷째 토요일은 놀토');
   if (['고등'].includes(st) && n === 2) notes.push('둘째·넷째 토요일은 놀토');
   const exam = examOf(s);
   if (exam) notes.push(`이번 달 ${exam}`);
   return {
-    stage: st, label: labelOf('학교', st), school: s.school?.[st] ?? null, term: enrolled(s) ? termOf(s) : null, vacation: v,
+    stage: st, label: labelOf('학교', st), school, next, title: next?.done ? next.text : school ?? labelOf('학교', st), term: enrolled(s) ? termOf(s) : null, vacation: v,
     vacationName: v ? (s.month <= 2 ? '겨울방학' : '여름방학') : null,
     vacationPeriod: v && vac ? (s.month <= 2 ? vac.winter : vac.summer) : null,
     nolto: ['초등', '중학', '고등'].includes(st) ? n : 0, exam, holidays: holidaysOf(s), notes,

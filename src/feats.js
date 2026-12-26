@@ -6,7 +6,7 @@ const base = (s, k) => s.stats[k] - (s.gear?.applied?.[k] ?? 0);
 // [id, 이름, 조건, 보너스]
 export const FEATS = [
   ['ioi_gold', 'IOI 금메달', (s) => !!s.flags.IOI금메달, { 지능: 10 }],
-  ['top_univ', '한성국립대·NIT 입학', (s) => ['한성국립대', 'NIT'].includes(s.school?.대학) && ['대학', '사회인'].includes(stageOf(s)), { 지능: 5 }],
+  ['top_univ', '한성국립대·NIT 입학', (s) => ['한성국립대', 'NIT'].includes(s.school?.대학) && ['대학', '사회인'].includes(stageOf(s)) && !(s.school.대학 === 'NIT' && s.year * 100 + s.month < 200809), { 지능: 5 }],
   ['top_grad', '한성국립대·NIT 졸업', (s) => !!(s.flags['졸업:한성국립대'] || s.flags['졸업:NIT']), { 지능: 10 }],
   ['grad_school', '대학원 진학', (s) => !!s.flags['진로:대학원'], { 지능: 5 }],
   ['doctor', '박사 학위', (s) => !!s.flags['학위:박사'], { 지능: 8 }],

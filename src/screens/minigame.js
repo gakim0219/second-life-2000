@@ -1,0 +1,96 @@
+// 취미 미니게임의 화면. 규칙은 src/minigames.js이고, 여기서는 그리기와 누름만 맡는다.
+import { h, bgInto } from '../ui.js';
+import { GAMES, HOLES, BALLS } from '../minigames.js';
+import { sfx, note, hush } from '../sound.js';
+
+const GOLD = '#eac477', ROSE = '#e8878c', INK = '#101722';
+export const live = { now: null, speed: 1 }; // 시험에서 시간을 직접 넘길 때 쓴다
+const BUTTONS = { fish: ['누르기'], golf: ['누르기'], tennis: ['왼쪽', '오른쪽'], music: ['왼쪽', '가운데', '오른쪽'] };
+const KEYS = { fish: [[' ', 'Enter']], golf: [[' ', 'Enter']], tennis: [['ArrowLeft'], ['ArrowRight']], music: [['ArrowLeft', '1'], ['ArrowDown', '2'], ['ArrowRight', '3']] };
+const disc = (c, x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); };
+const oval = (c, x, y, rx, ry, fill) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fillStyle = fill; c.fill(); };
+const line = (c, x1, y1, x2, y2, color, w = 2) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = color; c.lineWidth = w; c.stroke(); };
+const word = (c, t, x, y, size = 15, color = '#fff', align = 'center') => { c.font = `700 ${size}px system-ui, sans-serif`; c.textAlign = align; c.lineWidth = 4; c.strokeStyle = '#0a101acc'; c.strokeText(t, x, y); c.fillStyle = color; c.fillText(t, x, y); };
+const meter = (c, x, y, w, hh, k, color) => { c.fillStyle = '#0a101acc'; c.fillRect(x - 2, y - 2, w + 4, hh + 4); c.fillStyle = color; c.fillRect(x, y, w * Math.max(0, Math.min(1, k)), hh); };
+
+const DRAW = {
+  fish(c, g, W, H, t) {
+    const x = W / 2, y = H * 0.68, top = H * 0.47, sea = c.createLinearGradient(0, top, 0, H); // 배경이 땅이어도 찌는 물 위에 뜬다
+    sea.addColorStop(0, '#5f8fa3'); sea.addColorStop(0.35, '#2f6479'); sea.addColorStop(1, '#143447'); c.fillStyle = sea; c.fillRect(0, top, W, H - top); line(c, 0, top, W, top, '#ffffff55', 2);
+    for (let i = 0; i < 9; i++) { const wy = top + 14 + i * i * 2.6 + i * 6, wx = ((i * 97 + t / (60 - i * 4)) % (W + 80)) - 60; line(c, wx, wy, wx + 26 + i * 5, wy, '#ffffff2e', 2); }
+    if (g.phase === 'fight' || g.phase === 'caught') {
+      const k = g.dist / 110, fx = x + Math.sin(t / 260) * (14 + g.surge * 34), fy = H * (0.9 - 0.36 * k);
+      line(c, W * 0.9, H, fx, fy, g.tension > 75 ? ROSE : '#ffffffcc', g.hold ? 2 : 1);
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(fx, fy, 12 + i * 10 + g.surge * 12, 4 + i * 3, 0, 0, 7); c.strokeStyle = `rgba(255,255,255,${0.6 - i * 0.17})`; c.lineWidth = 2; c.stroke(); }
+      if (g.phase === 'caught') { word(c, '🐟', x, H * 0.45, 54); word(c, g.msg, x, H * 0.57, 20, GOLD); return; }
+      word(c, '줄', 16, 30, 14, '#fff', 'left'); meter(c, 42, 18, W - 60, 14, g.tension / 100, g.tension > 75 ? ROSE : g.tension > 50 ? GOLD : '#8fc7a5');
+      word(c, '거리', 16, 58, 14, '#fff', 'left'); meter(c, 52, 46, W - 70, 14, 1 - g.dist / 100, '#9cc3e8');
+      if (g.surge > 0.55) word(c, '힘을 쓴다! 떼세요', x, H * 0.36, 18, ROSE);
+      return;
+    }
+    const sink = g.dip * 26 + Math.sin(t / 420) * 2; line(c, W * 0.9, H, x, y - 22 + sink, '#ffffff99', 1);
+    c.save(); c.beginPath(); c.rect(0, 0, W, y + 4); c.clip(); c.fillStyle = '#d9574f'; c.fillRect(x - 5, y - 26 + sink, 10, 16); c.fillStyle = '#fff'; c.fillRect(x - 5, y - 10 + sink, 10, 14); c.restore();
+    c.beginPath(); c.ellipse(x, y + 4, 18 + g.dip * 24, 5 + g.dip * 6, 0, 0, 7); c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; c.stroke();
+    if (g.phase === 'bite') word(c, '지금!', x, y - 50, 30, GOLD);
+    word(c, `던진 횟수 ${Math.min(g.casts, g.cast + 1)} / ${g.casts}`, 14, 28, 14, '#fff', 'left');
+  },
+  golf(c, g, W, H) {
+    const k = Math.min(W / 100, H / 132), ox = (W - 100 * k) / 2, X = (v) => ox + v * k, Y = (v) => v * k + (H - 132 * k) / 2;
+    c.fillStyle = '#2f6b3f'; c.fillRect(0, 0, W, H); for (let i = 0; i < 11; i += 2) { c.fillStyle = '#ffffff0c'; c.fillRect(0, (i * H) / 11, W, H / 11); }
+    oval(c, X(g.cup.x), Y(g.cup.y), 17 * k, 12 * k, '#5fae62'); for (const p of g.sands) oval(c, X(p.x), Y(p.y), p.rx * k, p.ry * k, '#e6d3a1'); for (const p of g.ponds) oval(c, X(p.x), Y(p.y), p.rx * k, p.ry * k, '#4b8fc4');
+    oval(c, X(g.cup.x), Y(g.cup.y), 1.9 * k, 1.3 * k, INK); line(c, X(g.cup.x), Y(g.cup.y), X(g.cup.x), Y(g.cup.y) - 13 * k, '#fff', 2); c.beginPath(); c.moveTo(X(g.cup.x), Y(g.cup.y) - 13 * k); c.lineTo(X(g.cup.x) + 7 * k, Y(g.cup.y) - 10.5 * k); c.lineTo(X(g.cup.x), Y(g.cup.y) - 8 * k); c.fillStyle = ROSE; c.fill();
+    const b = g.ball, bx = X(b.x), by = Y(b.y);
+    if (g.phase === 'aim' || g.phase === 'power') { const a = g.aimAt(), L = 24 * k, ex = bx + Math.sin(a) * L, ey = by - Math.cos(a) * L; line(c, bx, by, ex, ey, GOLD, 4); for (const d of [2.6, -2.6]) line(c, ex, ey, ex + Math.sin(a + d) * 11, ey - Math.cos(a + d) * 11, GOLD, 4); }
+    if (g.phase !== 'in' && g.phase !== 'end') { oval(c, bx, by + 3, 6, 3, '#0005'); disc(c, bx, by - (g.air ?? 0) * 26, 6 + (g.air ?? 0) * 3, '#fff'); }
+    word(c, `${Math.min(HOLES, g.hole + 1)}번 홀 · ${g.shots}타`, 14, 28, 15, '#fff', 'left'); if (g.wind) word(c, `바람 ${g.wind > 0 ? '→' : '←'} ${Math.abs(g.wind)}`, W - 14, 28, 15, '#fff', 'right');
+    if (g.phase === 'power') { const w = W - 48, y = H - 34; meter(c, 24, y, w, 16, g.power, '#8fc7a5'); line(c, 24 + w * g.need(), y - 7, 24 + w * g.need(), y + 23, GOLD, 4); }
+  },
+  tennis(c, g, W, H) {
+    const top = H * 0.2, bot = H * 0.8, mid = W / 2, near = W * 0.46, far = W * 0.2; c.fillStyle = '#0d2a22b0'; c.fillRect(0, 0, W, H);
+    c.beginPath(); c.moveTo(mid - far, top); c.lineTo(mid + far, top); c.lineTo(mid + near, H); c.lineTo(mid - near, H); c.closePath(); c.fillStyle = '#3f7f8ccc'; c.fill(); c.strokeStyle = '#ffffffcc'; c.lineWidth = 2; c.stroke(); line(c, mid, top, mid, H, '#ffffff66', 2); line(c, mid - far * 1.35, H * 0.34, mid + far * 1.35, H * 0.34, '#fff', 3);
+    line(c, mid - near, bot, mid + near, bot, GOLD, 5);
+    const back = g.phase === 'back', k = back ? 1 - Math.min(1, g.t / 380) : Math.max(0, g.t / g.time); // 넘긴 공은 되돌아간다
+    if (g.t >= 0 && !(back && g.last === 'miss')) { const y = top + (bot - top) * k * (0.55 + 0.45 * k), w = far + (near - far) * k, x = mid + (back ? (g.side ? 1 : -1) * k : g.x()) * w * 0.55; oval(c, x, y + 8 * k, 9 * k + 3, 4 * k + 1, '#0006'); disc(c, x, y - Math.abs(Math.sin(k * Math.PI * 1.5)) * 22, 5 + 10 * k, '#dff25a'); }
+    word(c, `${Math.min(BALLS, g.n + 1)} / ${BALLS}`, 14, 28, 15, '#fff', 'left'); word(c, `넘긴 공 ${g.hits}`, W - 14, 28, 15, '#fff', 'right');
+    if (back) word(c, g.last === 'best' ? '정확하다!' : g.last === 'good' ? '넘겼다' : '놓쳤다', mid, H * 0.52, 24, g.last === 'miss' ? ROSE : GOLD);
+  },
+  music(c, g, W, H) {
+    const w = W / 3, hit = H * 0.84, COLOR = ['#9cc3e8', GOLD, ROSE]; c.fillStyle = '#0a101ab8'; c.fillRect(0, 0, W, H);
+    for (let i = 1; i < 3; i++) line(c, w * i, 0, w * i, H, '#ffffff22', 1); line(c, 0, hit, W, hit, GOLD, 4);
+    for (const n of g.notes) { const k = 1 - (n.t - g.t) / g.fall; if (k < 0 || k > 1.25 || (n.state && n.state !== 'miss')) continue; c.globalAlpha = n.state === 'miss' ? 0.25 : 1; c.fillStyle = COLOR[n.lane]; c.beginPath(); c.roundRect?.(w * n.lane + 12, hit * k - 11, w - 24, 22, 11); c.fill(); c.globalAlpha = 1; }
+    const l = g.last, age = l ? g.t - l.t : 1e9; if (age < 320) { if (l.state !== 'miss') { c.beginPath(); c.arc(w * (l.lane + 0.5), hit, 16 + age / 8, 0, 7); c.strokeStyle = `rgba(255,255,255,${1 - age / 320})`; c.lineWidth = 4; c.stroke(); } word(c, l.state === 'best' ? '정확!' : l.state === 'good' ? '좋다' : '놓침', w * (l.lane + 0.5), hit - 34, 17, l.state === 'miss' ? ROSE : '#fff'); }
+    word(c, `이어서 ${g.run}`, W / 2, 28, 15);
+  },
+};
+
+// box 안을 게임 화면으로 바꾸고, 끝나면 onDone(결과)을 한 번 부른다. stop()은 결과 없이 멈춘다.
+export function playGame(box, spec, bg, onDone) {
+  const g = GAMES[spec.id].make({ lv: spec.lv, ease: spec.ease, seed: spec.seed });
+  const canvas = h('canvas', { className: 'mg-view', role: 'img', 'aria-label': spec.title }), stage = bgInto(h('div', { className: 'mg-stage' }, canvas), bg), said = h('p', { className: 'mg-said', text: g.msg });
+  let over = false, raf = 0, last = 0, clock = 0, seen = { phase: g.phase, n: 0 };
+  const press = (i) => { if (over) return; const r = g.press(i); if (spec.id === 'music') { if (r) note(r, g.last?.state === 'best'); } else sfx('tap'); };
+  const release = () => { if (!over) g.release(); };
+  const keys = KEYS[spec.id];
+  const btns = BUTTONS[spec.id].map((t, i) => h('button', { type: 'button', className: 'btn sun mg-btn', text: t, on: { pointerdown: (e) => { e.preventDefault(); press(i); }, contextmenu: (e) => e.preventDefault(), click: (e) => { if (e.detail === 0 && !e.pointerType) { press(i); setTimeout(release, 250); } } } }));
+  const down = (e) => { const i = keys.findIndex((k) => k.includes(e.key)); if (i < 0) return; e.preventDefault(); if (!e.repeat) press(i); };
+  const up = (e) => { if (keys.some((k) => k.includes(e.key))) { e.preventDefault(); release(); } };
+  // 게임을 하다 창 바깥을 건드려도 닫히지 않게 한다. 닫으려면 '그만하기'를 누른다.
+  const wrap = box.closest('.sheet-wrap'), guard = (e) => { if (e.target === wrap) e.stopImmediatePropagation(); };
+  const stop = () => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('keydown', down, true); document.removeEventListener('keyup', up, true); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); removeEventListener('blur', release); wrap?.removeEventListener('click', guard, true); hush(false); live.now = null; };
+  const quit = h('button', { type: 'button', className: 'btn mg-quit', text: '그만하기', on: { click: () => { stop(); wrap?.click(); } } });
+  document.addEventListener('keydown', down, true); document.addEventListener('keyup', up, true); addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', release); wrap?.addEventListener('click', guard, true);
+  // 그림을 바로 눌러도 된다. 누른 자리로 왼쪽·오른쪽을 가른다.
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); const q = canvas.getBoundingClientRect(); press(Math.min(btns.length - 1, Math.max(0, Math.floor(((e.clientX - q.left) / q.width) * btns.length)))); }); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  box.replaceChildren(h('div', { className: 'row between mg-top' }, h('h2', { text: spec.title }), quit), stage, said, h('div', { className: `mg-btns n${btns.length}` }, btns)); hush(true);
+  const c = canvas.getContext('2d');
+  const draw = () => { const W = canvas.clientWidth, H = canvas.clientHeight, d = Math.min(2, globalThis.devicePixelRatio || 1); if (!W) return; if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); } c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); DRAW[spec.id](c, g, W, H, clock); };
+  const frame = (dt) => {
+    if (over) return; clock += dt; for (let left = dt; left > 0; left -= 16) g.step(Math.min(16, left));
+    if (said.textContent !== g.msg) said.textContent = g.msg;
+    if (g.phase !== seen.phase) { if (['caught', 'in'].includes(g.phase)) sfx('good'); if (g.phase === 'lost') sfx('close'); seen.phase = g.phase; }
+    if (g.done) { const r = g.result(); stop(); sfx(r.score >= 40 ? 'good' : 'close'); onDone(r); return; } draw();
+  };
+  const loop = (now) => { if (over) return; if (!box.isConnected) { stop(); return; } const dt = last ? Math.min(50, now - last) : 16; last = now; frame(dt * live.speed); if (!over) raf = requestAnimationFrame(loop); };
+  live.now = { g, frame, press, release, stop }; draw(); raf = requestAnimationFrame(loop); btns[0].focus?.({ preventScroll: true });
+  return { stop };
+}

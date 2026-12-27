@@ -163,6 +163,10 @@ const SFX = {
   month: (t) => { for (const [r, p, d] of [[1, 0.16, 2], [2.76, 0.06, 1.2], [5.4, 0.03, 0.7]]) blip(t, 'sine', 660 * r, 660 * r, d, p); },
   coin: (t) => { blip(t, 'square', 988, 988, 0.08, 0.05, 3500); blip(t + 0.08, 'square', 1319, 1319, 0.3, 0.05, 3500); },
 };
+// 미니게임에서 누른 음 하나. best면 맑게, 아니면 작게 낸다.
+export function note(midi, best = true) { if (!ac || !P.sfx || ac.state !== 'running') return; try { INST.pluck(ac.currentTime + 0.005, hz(midi), 0.4, best ? 1.5 : 0.8, sfxBus); } catch { /* 무시 */ } }
+// 미니게임을 하는 동안 배경 음악을 줄인다.
+export function hush(on) { if (!ac || !P.music || !playing) return; fadeTo(on ? 0 : P.musicVol * 0.8, 0.4); }
 const LOUD = ['good', 'bad', 'open', 'close', 'month', 'coin'];
 export function sfx(name) {
   if (!ac || !P.sfx || !SFX[name] || ac.state !== 'running') return;

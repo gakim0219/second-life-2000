@@ -2,6 +2,7 @@
 import { h, won, bgInto } from '../ui.js';
 import * as hob from '../hobbies.js';
 import { nameOf } from '../meets.js';
+import { playGame } from './minigame.js';
 import { face } from './people.js';
 import { showMet } from './love.js';
 
@@ -22,14 +23,20 @@ function list(ctx, s) {
 function result(ctx, r) {
   const s = ctx.s; ctx.save?.(); ctx.markStats?.();
   return [picture(s, r.bg, r.who, r.result), h('h2', { text: r.title }), h('p', { className: 'hb-text', role: 'status', text: r.text }),
+    r.game ? h('div', { className: 'panel hb-score' }, h('b', { text: r.detail }), r.record ? h('em', { text: '새 기록' }) : null, r.vs ? h('p', { text: r.vs }) : null) : null,
     r.prize ? h('p', { className: 'panel hb-prize' }, `${r.pay} `, h('b', { className: 'num', text: won(r.prize) })) : null,
     r.up ? h('div', { className: 'panel hb-up' }, h('b', { text: `${r.up}레벨 · ${hob.LEVELS[r.up - 1]}` }), h('p', { text: `이제 '${r.opened}'도 할 수 있다.` })) : null];
 }
 function play(ctx, id, lv, redraw) {
-  const s = ctx.s, d = hob.sceneFor(s, id, lv, who), box = h('div', { className: 'stack hobby' }), close = ctx.sheet(box);
+  const s = ctx.s, box = h('div', { className: 'stack hobby' }); let game = null;
+  const close = ctx.sheet(box, { onClose: () => game?.stop() });
   const done = (r) => { if (!r.ok) { ctx.toast(r.why); close(); return; } box.replaceChildren(...result(ctx, r).filter(Boolean), btn('확인', close, 'main')); redraw(); };
-  if (!d) { done(hob.doHobby(s, id, lv, who)); return; }
-  box.replaceChildren(picture(s, d.bg, who), h('h2', { text: d.title }), h('p', { className: 'hb-text', text: d.text }), ...d.choices.map((label, i) => btn(label, () => done(hob.doHobby(s, id, lv, who, d.id, i)))), btn('오늘은 그만둔다', close, 'hb-quit'));
+  const story = () => { const d = hob.sceneFor(s, id, lv, who); if (!d) { done(hob.doHobby(s, id, lv, who)); return; }
+  box.replaceChildren(picture(s, d.bg, who), h('h2', { text: d.title }), h('p', { className: 'hb-text', text: d.text }), ...d.choices.map((label, i) => btn(label, () => done(hob.doHobby(s, id, lv, who, d.id, i)))), btn('오늘은 그만둔다', close, 'hb-quit')); };
+  const g = hob.gameOf(s, id, lv); if (!g) { story(); return; }
+  const start = () => { game = playGame(box, g, hob.bgOf(s, hob.hobbyOf(id).acts[lv - 1]), (r) => { game = null; done(hob.doHobby(s, id, lv, who, null, 0, r)); }); };
+  box.replaceChildren(picture(s, hob.bgOf(s, hob.hobbyOf(id).acts[lv - 1]), who), h('h2', { text: g.title }), h('ol', { className: 'hb-rule' }, g.rule.map((t) => h('li', { text: t }))),
+    h('p', { className: 'sub num', text: `내 최고 기록: ${hob.recText(id, g.rec)}` }), btn('직접 하기', start, 'main hb-start'), btn('평소처럼 하기', story, 'hb-story'), btn('오늘은 그만둔다', close, 'hb-quit'));
 }
 function detail(ctx, s, params) {
   const id = params.id, v = hob.view(s, id), people = hob.companions(s), lv = Math.max(1, v.lv); if (!people.some((c) => c.id === who)) who = null;

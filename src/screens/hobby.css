@@ -12,3 +12,10 @@
 /* 인물 화면을 거치지 않고 열어도 얼굴이 제 모양으로 보이게 여기 둔다 */
 .hobby .face{position:relative;display:inline-grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid #6c6754;color:var(--gold)}
 .hobby .face b{font-size:1rem;font-weight:700}.hobby .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}.hobby .hb-who .face{width:84px;height:84px;border:2px solid #fff}
+/* 직접 하기(미니게임) */
+.hb-rule{margin:0;padding-left:1.3em;line-height:1.7}.hb-score{text-align:center}.hb-score b{font-size:1.15rem}.hb-score em{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:10px;background:var(--sun);color:#1b1b1b;font-style:normal;font-size:.8rem;font-weight:700}.hb-score p{margin:6px 0 0}
+.mg-top h2{margin:0}.hobby .mg-quit{width:auto;min-height:44px;padding:0 16px;font-size:.88rem}
+.mg-stage{position:relative;border-radius:16px;overflow:hidden;background-size:cover;background-position:center;height:min(50vh,430px);min-height:240px}.mg-view{display:block;width:100%;height:100%;touch-action:none}
+.mg-said{margin:0;text-align:center;font-weight:700;min-height:1.5em}
+.mg-btns{display:grid;gap:10px}.mg-btns.n2{grid-template-columns:1fr 1fr}.mg-btns.n3{grid-template-columns:repeat(3,1fr)}
+.hobby .mg-btn{min-height:76px;font-size:1.1rem;justify-content:center;text-align:center;padding:0 4px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}

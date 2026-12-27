@@ -9,6 +9,7 @@ import * as love from './love.js';
 import { groupOf, nameOf, say, judge, warm } from './meets.js';
 import { canNetwork, meetByNetwork } from './network.js';
 import { SCENES } from '../data/hobby_scenes.js';
+import { GAMES } from './minigames.js';
 import { TH, LEVELS, AGES, WAIT, ageOfHobby, capOf, hobbyOf, init, of, levelOf, start, addExp } from './hobby_level.js';
 
 export { HOBBIES } from '../data/hobby_scenes.js';
@@ -22,6 +23,27 @@ export const geared = (s, id) => !!(of(s, id)?.gear || goodOf(s, hobbyOf(id)));
 const span = (l) => l.reduce((r, m) => { const e = r.at(-1); if (e && e[1] === m - 1) e[1] = m; else r.push([m, m]); return r; }, []).map(([x, y]) => (x === y ? x : `${x}~${y}`)).join(', ');
 const busy = (s) => inArmy(s) && s.army?.out !== mon(s);
 const plague = (s) => { const t = s.year * 100 + s.month; return t >= 202003 && t <= 202204; };
+
+// 직접 하기(미니게임). 규칙은 minigames.js. 기록 x.rec = { 활동 레벨: { v, at } }는 활동마다 따로 남는다.
+export const recOf = (s, id, lv) => of(s, id)?.rec?.[lv]?.v ?? null;
+export const recText = (id, v) => (v == null ? '아직 없음' : `${v}${GAMES[id].unit}`);
+export function gameOf(s, id, lv) {
+  const G = GAMES[id]; if (!G) return null; const x = of(s, id);
+  const ease = Math.min(0.35, ((s.stats[hobbyOf(id).stat] ?? 0) / 200) * 0.25 + (geared(s, id) ? 0.1 : 0));
+  return { ...G, id, lv, ease, seed: mon(s) * 97 + (x?.n ?? 0) * 13 + lv, rec: recOf(s, id, lv) };
+}
+const PLAYED = {
+  fish: ['빈손으로 짐을 쌌다. 물소리는 실컷 들었다.', '손맛을 보고 놓아주었다.', '올리는 순간 옆자리 사람까지 일어섰다.'],
+  golf: ['공을 찾아다닌 길이 더 길었다. 덕분에 많이 걸었다.', '마지막 홀에서 감을 잡았다.', '깃대 곁에 선 공을 한참 보았다.'],
+  tennis: ['공을 줍는 시간이 길었다. 그래도 땀은 났다.', '공이 오가는 소리가 점점 길어졌다.', '팔이 먼저 공을 찾아갔다.'],
+  music: ['손가락이 자꾸 길을 잃었다. 그래도 끝까지 갔다.', '후렴에서 박자가 맞았다.', '마지막 음이 사라질 때까지 손을 떼지 않았다.'],
+};
+// 함께 하면 3레벨까지는 서로 겨룬다. 4레벨부터는 곁의 사람이 응원한다.
+function versus(s, id, lv, who, value) {
+  const G = GAMES[id]; if (!who || lv > 3 || !G.foe) return null;
+  const foe = G.foe(lv, roll(s, `hv${id}${lv}${of(s, id).n}${who}`)), d = (value - foe) * (G.low ? -1 : 1);
+  return say(`{n:은/는} ${foe === 0 ? '빈손이었다' : `${foe}${G.unit}였다`}. ${d > 0 ? '내가 이겼다.' : d < 0 ? '{n:이/가} 이겼다.' : '비겼다.'}`, who).replace('개였다', '개를 넘겼다');
+}
 
 export const bgOf = (s, a) => (ageOfHobby(s) !== 'a' && a.young) || a.bg;
 export function companions(s) {
@@ -56,24 +78,27 @@ export function sceneFor(s, id, lv, who = null) {
   return { ...d, bg: bgOf(s, hobbyOf(id).acts[lv - 1]), title: say(d.title, who), text: say(d.text, who), choices: d.c.map((c) => say(c[0], who)) };
 }
 const KEY = { '-1': 'bad', 0: 'flat', 1: 'ok', 2: 'good' };
-export function doHobby(s, id, lv, who = null, sceneId = null, i = 0) {
+export function doHobby(s, id, lv, who = null, sceneId = null, i = 0, play = null) {
   const can = canDo(s, id, lv, who); if (!can.ok) return can;
   const H = hobbyOf(id), a = H.acts[lv - 1], d = sceneId ? SCENES.find((q) => q.id === sceneId && q.hob === id && q.lv === lv) : null, c = d?.c[i]; if (sceneId && !c) return no('없는 선택입니다.');
   const b = init(s), x = start(s, id), before = levelOf(s, id), now = mon(s), again = x.at === now;
   s.used += a.slots; s.cash -= can.cost; x.m = again ? x.m + 1 : 1; x.at = now; x.n += 1;
-  const v = c ? (who ? judge(who, c) : c[2]) : 1;
-  addExp(s, x, [0.7, 0.85, 1, 1.2][v + 1] * (again ? 0.6 : 1) * (lv < before ? 0.7 : 1) * (geared(s, id) ? 1.2 : 1) * (['e', 'm'].includes(x.from) && ageOfHobby(s) === 'a' ? 1.15 : 1));
+  const pts = play && GAMES[id] ? Math.max(0, Math.min(100, Number(play.score) || 0)) : null; // 못해도 평소보다 덜 늘지는 않는다
+  const v = pts != null ? (pts >= 80 ? 2 : 1) : c ? (who ? judge(who, c) : c[2]) : 1;
+  addExp(s, x, (pts != null ? 1 + pts / 400 : [0.7, 0.85, 1, 1.2][v + 1]) * (again ? 0.6 : 1) * (lv < before ? 0.7 : 1) * (geared(s, id) ? 1.2 : 1) * (['e', 'm'].includes(x.from) && ageOfHobby(s) === 'a' ? 1.15 : 1));
   raise(s, H.stat, 0.2 + 0.3 * a.slots); addStress(s, -(2 + a.slots * 2 + Math.max(0, v)));
   if (who) { const first = b.met[who] !== now, n = first ? 1 + Math.max(0, v) : 0.5; b.met[who] = now; if (s.partner?.id === who) warm(s, who, n); else bumpSmall(s, who, n); }
-  const line = c ? say(c[1], who) : a.lines[Math.floor(roll(s, `hl${id}${lv}${x.n}`) * a.lines.length)];
+  const vs = pts != null ? versus(s, id, lv, who, play.value) : null; let record = false;
+  if (pts != null && play.value > 0) { const old = recOf(s, id, lv); record = old == null || (GAMES[id].low ? play.value < old : play.value > old); if (record) (x.rec ??= {})[lv] = { v: play.value, at: now }; }
+  const line = pts != null ? PLAYED[id][pts >= 80 ? 2 : pts >= 40 ? 1 : 0] : c ? say(c[1], who) : a.lines[Math.floor(roll(s, `hl${id}${lv}${x.n}`) * a.lines.length)];
   if (c) { b.seen[d.id] = now; b.memo.push({ at: now, id, lv, title: say(d.title, who), line, who }); if (b.memo.length > 40) b.memo.shift(); }
   let prize = 0;
-  if (lv >= 4 && v >= 1 && (x.prize == null || now - x.prize >= PRIZE_GAP) && roll(s, `hp${id}${x.n}`) < (v > 1 ? 0.35 : 0.2)) {
+  if (lv >= 4 && v >= 1 && (x.prize == null || now - x.prize >= PRIZE_GAP) && roll(s, `hp${id}${x.n}`) < (pts != null ? 0.1 + pts / 250 : v > 1 ? 0.35 : 0.2)) {
     prize = Math.round((lv === 4 ? 100000 + 200000 * roll(s, `hq${id}`) : 300000 + 700000 * roll(s, `hq${id}`)) * (ageOfHobby(s) === 'a' ? 1 : 0.5) / 10000) * 10000; x.prize = now; s.cash += prize;
   }
   const up = x.lv > before && before > 0 ? x.lv : 0; if (x.lv >= 5) s.flags[`취미고수:${id}`] = true;
   if (up) (s.log ??= []).push(`${H.name} ${up}레벨(${LEVELS[up - 1]})이 되었다.`);
-  return { ok: true, result: KEY[v], text: line, title: d ? say(d.title, who) : a.label, bg: bgOf(s, a), who, cost: can.cost, prize, pay: H.pay, up, opened: up ? H.acts[up - 1].label : null };
+  return { ok: true, result: pts != null && pts < 40 ? 'flat' : KEY[v], text: line, detail: play?.detail ?? null, vs, record, game: pts != null, title: d ? say(d.title, who) : a.label, bg: bgOf(s, a), who, cost: can.cost, prize, pay: H.pay, up, opened: up ? H.acts[up - 1].label : null };
 }
 // 첫 장비. 중학생부터 산다. 가게에서 같은 물건을 사도 장비로 친다.
 export function canGear(s, id) {

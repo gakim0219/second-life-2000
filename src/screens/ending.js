@@ -4,6 +4,8 @@ import { resolveEnding } from '../ending.js';
 import { netWorth } from '../invest.js';
 import { companyValue } from '../company.js';
 import { endingSeries } from '../review.js';
+import { passport } from '../meets.js';
+import { passGrid } from './meet.js';
 import { portrait, spark, whoName } from './common.js';
 
 function ending(ctx) {
@@ -21,6 +23,7 @@ function ending(ctx) {
       axis('나', me.칭호?.length ? `칭호 · ${me.칭호.join(' · ')}` : '', h('div', { className: 'en-me' }, ['지능', '체력', '매력', '인맥'].map((k) => h('span', {}, `${k} `, pips(me[k], 7)))))),
     () => h('div', { className: 'panel en-main stack' }, h('p', { className: 'small sub', text: '엔딩' }), h('h1', { text: r.main.name }), h('p', { className: 'en-big', text: r.main.text })),
     ...r.hidden.map((x) => () => h('div', { className: 'panel en-main en-hidden stack' }, h('p', { className: 'small sub', text: '숨은 엔딩' }), h('h1', { text: x.name }), h('p', { className: 'en-big', text: x.text }))),
+    ...(passport(s).n ? [() => h('div', { className: 'panel stack' }, h('p', { className: 'small sub', text: '여행' }), h('h2', { text: `${s.name}의 여권` }), h('p', { text: passport(s).n === passport(s).total ? '빈칸이 하나도 남지 않았다.' : `도장이 ${passport(s).n}개 찍혀 있다.` }), passGrid(s))] : []),
     ...r.epilogue.map((c) => () => h('div', { className: 'panel en-card stack' },
       h('p', { className: 'small sub', text: c.kind }),
       c.id ? h('div', { className: 'en-pic' }, portrait(c.id, '사회인')) : null,

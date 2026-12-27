@@ -50,7 +50,7 @@ function mapEl(s, map, been, again) {
   // 아직 아무도 고르지 않은 학생에게는 부모님과 갔을 때를 기준으로 흐리게 한다.
   const who = picked.ids.length || meets.ageKey(s) === 'a' ? picked.ids : meets.companions(s).filter((c) => c.id !== '미영').slice(0, 1).map((c) => c.id);
   const pin = (p) => {
-    const o = meets.canTrip(s, p.id, p.home && !who.length ? meets.companions(s).slice(0, 1).map((c) => c.id) : who), on = p.id === picked.place, el = h('button', { type: 'button', className: `trip-pin ${p.side ?? 'bottom'}${on ? ' on' : ''}${o.ok ? '' : ' off'}`, 'aria-pressed': String(on), 'aria-label': `${p.name}${been.has(p.id) ? ', 가 본 곳' : ''}${o.ok ? '' : `, ${o.why}`}`, on: { click: () => { picked.place = p.id; again(true); } } },
+    const o = meets.canTrip(s, p.id, p.home && !who.length ? meets.companions(s).slice(0, 1).map((c) => c.id) : who), on = p.id === picked.place, el = h('button', { type: 'button', className: `trip-pin ${p.side ?? 'bottom'}${been.has(p.id) ? ' been' : ''}${on ? ' on' : ''}${o.ok ? '' : ' off'}`, 'aria-pressed': String(on), 'aria-label': `${p.name}${been.has(p.id) ? ', 가 본 곳' : ''}${o.ok ? '' : `, ${o.why}`}`, on: { click: () => { picked.place = p.id; again(true); } } },
       h('i', { 'aria-hidden': 'true', text: p.icon }), h('b', { text: `${p.name}${been.has(p.id) ? ' ✓' : ''}` }));
     el.style.left = `${p.map[1]}%`; el.style.top = `${p.map[2]}%`; return el;
   };
@@ -63,17 +63,42 @@ function mapEl(s, map, been, again) {
 // 이 여행에서 얻는 것. 떠나기 전과 돌아온 뒤에 같은 모양으로 보여 준다.
 const gainRow = (icon, name, text) => h('div', { className: 'trip-gain' }, h('i', { 'aria-hidden': 'true', text: icon }), h('div', {}, h('b', { text: name }), h('small', { text })));
 function gainBox(s, place) {
-  const g = meets.tripGain(s, place.id), T = meets.tour(s);
+  const g = meets.tripGain(s, place.id);
   return h('section', { className: 'trip-gains', 'aria-label': '얻는 것' }, h('h4', { text: '얻는 것' }),
     gainRow('😌', `피곤함 최대 -${g.rest}`, place.home ? '즐겁게 보낼수록 많이 풀린다.' : `즐겁게 다녀올수록 많이 풀린다. 지금 피곤함은 ${Math.round(s.stress)}.`),
-    place.home ? null : gainRow('🧭', `여행 경험치 +${g.exp}`, `${g.first ? '처음 가는 곳이라 두 배다. ' : ''}지금 ${T.lv}레벨 · ${T.name}`),
-    place.home ? null : gainRow('✨', g.first ? `첫 경험 '${g.title}'` : `다시 만나는 '${g.title}'`, `${g.stats[0]} ↑${g.first ? '↑' : ''} · ${g.stats[1]} ↑${g.first ? '' : ' (처음보다 조금)'}`));
+    place.home ? null : gainRow('✨', g.first ? `첫 경험 '${g.title}'` : `다시 만나는 '${g.title}'`, `${g.stats[0]} ↑${g.first ? '↑' : ''} · ${g.stats[1]} ↑${g.first ? '' : ' (처음보다 조금)'}`),
+    place.home ? null : gainRow('🛂', g.first ? '여권에 새 도장' : '이미 도장을 받은 곳', g.first ? `다녀오면 ${g.count}/${g.total}이 된다.` : '다녀온 횟수가 도장에 적힌다.'));
 }
-function gotBox(e) {
+function gotBox(e, bg) {
   const g = e.gain; return h('section', { className: 'panel trip-gains', 'aria-label': '얻은 것' }, h('h4', { text: '얻은 것' }),
     gainRow('😌', g.rest ? `피곤함 -${g.rest}` : '피곤함 0', g.rest ? '몸이 가벼워졌다.' : '더 풀릴 피곤함이 없었다.'),
-    g.exp ? gainRow('🧭', `여행 경험치 +${g.exp}`, g.up ? `${g.up.lv}레벨 · ${g.up.name}. 이제 여행에서 피곤함이 ${g.up.more}% 더 풀린다.` : '다음 여행이 조금 더 익숙해진다.') : null,
-    g.title ? gainRow('✨', `${g.title} · ${g.stats.map((k) => `${k} ↑`).join(' ')}`, g.text) : null);
+    g.title ? gainRow('✨', `${g.title} · ${g.stats.map((k) => `${k} ↑`).join(' ')}`, g.text) : null,
+    g.title && g.first ? gainRow('🛂', `여권 도장 ${g.count}/${g.total}`, g.up ? `이제 여행에서 피곤함이 ${g.up}% 더 풀린다.` : '여권에 새 도장이 찍혔다.') : null);
+}
+// ───────── 여권 ─────────
+const dayOf = (x) => (x.year ? `${x.year}.${String(x.month).padStart(2, '0')}` : '다녀옴');
+const tilt = (id) => ((id.charCodeAt(0) + id.length * 7) % 5) * 5 - 10; // 도장마다 조금씩 비뚤다
+function stampEl(x, tag = 'div', extra = {}) {
+  const el = h(tag, { className: `stamp${x.got ? ` got c${x.id.length % 4}` : ''}`, 'aria-label': x.got ? `${x.name}, ${dayOf(x)}` : `${x.name}, 아직 안 가 본 곳`, ...extra }, h('i', { 'aria-hidden': 'true', text: x.got ? x.icon : '' }), h('b', { text: x.name }), h('small', { className: 'num', text: x.got ? dayOf(x) : '빈칸' }));
+  if (x.got) el.style.setProperty('--tilt', `${tilt(x.id)}deg`); return el;
+}
+// 엔딩에서도 같은 여권을 쓴다.
+export const passGrid = (s) => h('div', { className: 'stamps' }, meets.passport(s).list.map((x) => stampEl(x)));
+export function openPassport(ctx) {
+  const s = ctx.s; let on = null;
+  sheet(ctx, (redraw, close) => { const P = meets.passport(s), x = P.list.find((v) => v.id === on);
+    return [h('h2', { text: `🛂 ${s.name}의 여권` }), h('p', { className: 'sub', text: `도장 ${P.n}/${P.total}${P.more ? ` · 여행에서 피곤함 ${P.more}% 더 풀림` : ''}${P.next ? ` · ${P.next}개가 되면 ${P.more + 10}%` : ''}` }),
+      x ? h('div', { className: 'panel stamp-memo', role: 'status' }, h('b', { text: `${x.icon} ${x.name}` }), h('small', { text: x.got ? [x.year ? `${x.year}년 ${x.month}월에 처음` : null, x.who, `${x.n}번 다녀옴`].filter(Boolean).join(' · ') : '아직 안 가 본 곳이다.' }), x.line ? h('p', { text: x.line }) : null) : h('p', { className: 'small sub', text: '도장을 누르면 그때의 기억이 보인다.' }),
+      h('div', { className: 'stamps' }, P.list.map((v) => stampEl(v, 'button', { type: 'button', 'aria-pressed': String(v.id === on), on: { click: () => { on = v.id; redraw(); } } }))), btn('덮는다', close, 'main')]; });
+}
+const passBtn = (ctx, s) => { const P = meets.passport(s); return h('button', { type: 'button', className: 'btn pass-btn', on: { click: () => openPassport(ctx) } }, h('b', { text: '🛂 내 여권' }), chip(`도장 ${P.n}/${P.total}`)); };
+// 부모님께 말씀드리기. 허락을 받으면 그 자리에서 떠난다.
+function pleadSheet(ctx, place, ids, leave) {
+  const s = ctx.s; let r = null, who = ids.filter((id) => ['아버지', '어머니'].includes(id));
+  sheet(ctx, (redraw, close) => (r
+    ? [scene(s, ['living'], [r.who], r.won ? 'good' : 'flat'), h('h2', { text: r.won ? '허락을 받았다' : '이번에는 안 됐다' }), verdict({ result: r.won ? 'good' : 'flat', text: r.text }), r.won ? null : h('p', { className: 'sub', text: '다음 달에 다시 말해 볼 수 있다. 거듭 말하면 조금씩 마음이 움직인다.' }), r.won && r.later ? h('p', { className: 'sub', text: '방학이 되면 여행 화면에서 떠날 수 있다. 허락은 여섯 달 동안 남는다.' }) : null, btn(r.won && !r.later ? '떠난다' : '확인', () => { close(); if (r.won && !r.later) leave(); else ctx.go('trip', { used: true }, { replace: true }); }, 'main')]
+    : [scene(s, ['living'], who), h('h2', { text: `${place.icon} ${place.name}에 가고 싶다` }), h('p', { text: '저녁을 먹고 나서 이야기를 꺼냈다. 뭐라고 말할까.' }),
+      meets.asks(s, place.id).map((o) => h('button', { type: 'button', className: 'btn meet-mend plead', on: { click: () => { const x = meets.plead(s, place.id, ids, o.key); if (!x.ok) { ctx.toast(x.why); close(); return; } r = x; ctx.save?.(); ctx.refresh(); redraw(); } } }, h('b', { text: `"${o.label}"` }), chip(o.word), h('small', { text: o.sub }))), btn('다음에 말한다', close, 'meet-quit')]));
 }
 function planView(ctx, s, params) {
   if (!params.used) { params.used = true; picked = { place: null, ids: params.with ? [params.with] : [], map: null }; mapLeft = null; } // 새로 들어오면 처음부터 고른다
@@ -91,10 +116,9 @@ function planView(ctx, s, params) {
   const hint = picked.ids.length ? picked.ids.map(meets.nameOf).join(', ') : { k: '가족과 함께 간다. 친구와는 대학생이 되면 갈 수 있다.', t: '가족과 함께 간다. 친구와는 대학생이 되면 갈 수 있다.', a: '아무도 고르지 않으면 혼자 떠난다.' }[age];
   const album = meets.tripAlbum(s), been = meets.visited(s), map = picked.map ?? (age === 'k' ? 'korea' : 'world');
   const cost = place ? meets.tripCost(s, place.id, picked.ids) : 0, family = picked.ids.some((id) => kin.includes(id));
-  const payer = !place ? '' : age !== 'a' ? `모은 돈으로 내 몫 ${won(cost)}을 낸다. 학생이라 싸다.` : place.home ? `장 보는 데 ${won(cost)}이 든다.` : family ? `가족 몫까지 내가 낸다. 모두 ${won(cost)}.` : `내 몫은 ${won(cost)}이다.`;
-  const T = meets.tour(s);
+  const payer = !place ? '' : age !== 'a' ? can.ask ? `돈은 부모님이 내신다. 먼저 부모님을 설득해야 한다.${can.later ? ' 미리 허락을 받아 두면 방학에 떠난다.' : ''}` : '돈은 부모님이 내신다.' : place.home ? `장 보는 데 ${won(cost)}이 든다.` : family ? `가족 몫까지 내가 낸다. 모두 ${won(cost)}.` : `내 몫은 ${won(cost)}이다.`;
   return [
-    h('p', { className: 'sub trip-lv', text: `🧭 여행 ${T.lv}레벨 · ${T.name}${T.next ? ` · 다음 레벨까지 ${T.next - T.exp}` : ''}${T.more ? ` · 피곤함 ${T.more}% 더 풀림` : ''}` }),
+    passBtn(ctx, s),
     h('section', { className: 'stack' }, h('h2', { text: '누구와' }), h('p', { className: 'sub', text: hint }),
       quick.length ? h('div', { className: 'row wrap trip-quick' }, quick.map(([label, ids]) => h('button', { type: 'button', className: 'btn', 'aria-pressed': String(same(ids)), text: label, on: { click: () => { picked.ids = [...ids]; again(); } } }))) : null,
       h('div', { className: 'trip-who' }, who.slice(0, 24).map((c) => h('button', { type: 'button', className: 'trip-face', 'aria-pressed': String(picked.ids.includes(c.id)), on: { click: () => toggle(c.id) } }, face(c.id, s, 'lg', true), h('small', { text: meets.nameOf(c.id) }))))),
@@ -102,7 +126,7 @@ function planView(ctx, s, params) {
       h('div', { className: 'tabs' }, Object.entries(MAPS).map(([k, [label]]) => h('button', { type: 'button', 'aria-pressed': String(k === map), text: label, on: { click: () => { picked.map = k; picked.place = null; again(); } } }))),
       mapEl(s, map, been, again)),
     place ? h('div', { className: 'panel stack trip-go' }, bgInto(h('div', { className: 'trip-view' }), place.bg), h('h3', { text: `${place.icon} ${place.name}` }), h('p', { text: `${place.note}.` }), h('p', { className: 'sub', text: payer }), gainBox(s, place),
-      h('button', { type: 'button', className: 'btn main', disabled: !can.ok, on: { click: () => { const r = meets.startTrip(s, place.id, picked.ids); if (!r.ok) { ctx.toast(r.why); return; } picked = { place: null, ids: [], map: null }; mapLeft = null; ctx.save?.(); ctx.go('trip', {}, { replace: true }); } } }, place.home ? '사람들을 부른다' : '떠난다', chip(can.ok ? `${cost ? won(cost) : '무료'} · 칸 ${place.slots}` : can.why, !can.ok))) : h('p', { className: 'sub', text: map === 'world' ? '지도를 옆으로 밀어 갈 곳을 누른다.' : '지도에서 갈 곳을 누른다.' }),
+      h('button', { type: 'button', className: 'btn main', disabled: !can.ok, on: { click: () => { const ids = [...picked.ids], leave = () => { const r = meets.startTrip(s, place.id, ids); if (!r.ok) { ctx.toast(r.why); return; } picked = { place: null, ids: [], map: null }; mapLeft = null; ctx.save?.(); ctx.go('trip', {}, { replace: true }); }; if (can.ask) pleadSheet(ctx, place, ids, leave); else leave(); } } }, place.home ? '사람들을 부른다' : can.ask ? '부모님께 말씀드린다' : '떠난다', chip(can.later ? '방학에 떠난다' : can.ok ? `${cost ? won(cost) : age === 'a' ? '무료' : '부모님이 내심'} · 칸 ${place.slots}` : can.why, !can.ok))) : h('p', { className: 'sub', text: map === 'world' ? '지도를 옆으로 밀어 갈 곳을 누른다.' : '지도에서 갈 곳을 누른다.' }),
     album.length ? h('section', { className: 'stack' }, h('h2', { text: '다녀온 곳' }), album.slice(0, 12).map((a) => h('div', { className: 'panel trip-memo' }, bgInto(h('i', { 'aria-hidden': 'true' }), a.bg), h('div', {}, h('b', { text: `${a.year}년 ${a.month}월 · ${a.name}` }), h('small', { text: a.who }), h('p', { text: a.line }))))) : null];
 }
 let last = null; // 방금 고른 장면의 결과. 확인을 눌러야 다음 장면으로 간다.
@@ -111,7 +135,7 @@ function onTheWay(ctx, s) {
   if (last && last.at === s.trip.at) {
     const r = last, next = () => { last = null; if (!r.done) { again(); return; }
       const e = meets.endTrip(s); ctx.save?.(); ctx.markStats?.(); again();
-      sheet(ctx, (_, close) => [scene(s, r.bg, []), h('h2', { text: `${e.place}${e.who ? ` · ${e.who}` : ''}` }), h('p', { text: e.line }), verdict({ result: e.rift ? 'bad' : e.grade, text: e.text }), gotBox(e), btn('확인', close, 'main')]); };
+      sheet(ctx, (_, close) => [scene(s, r.bg, []), h('h2', { text: `${e.place}${e.who ? ` · ${e.who}` : ''}` }), h('p', { text: e.line }), verdict({ result: e.rift ? 'bad' : e.grade, text: e.text }), e.gain.title && e.gain.first ? h('div', { className: 'stamp-slam' }, stampEl(meets.passport(s).list.find((x) => x.name === e.place))) : null, gotBox(e), btn('확인', close, 'main')]); };
     return [scene(s, r.bg, r.who ? [r.who] : [], r.result), h('h2', { text: r.title }), h('p', { className: 'trip-text', text: r.scene }), btn(r.done ? '집으로 돌아온다' : '계속', next, 'main')];
   }
   const d = meets.tripScene(s);

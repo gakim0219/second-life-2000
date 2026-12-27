@@ -12,6 +12,10 @@ import { abroadOf } from './away.js';
 import SCENES from '../data/meet_scenes.js';
 import { PLACES, TRIPS } from '../data/trip_scenes.js';
 import { GAINS } from '../data/trip_gains.js';
+import { ASKS } from '../data/trip_asks.js';
+import * as inv from './invest.js';
+import { avgRank } from './parents.js';
+import { krNum } from './num.js';
 
 const no = (why) => ({ ok: false, why });
 const hash = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -187,55 +191,84 @@ export function companions(s) {
   out.sort((a, b) => (b.v ?? 999) - (a.v ?? 999));
   return [...out, ...[...PARENTS, '미영'].filter(ok).map((id) => ({ id, kind: 'k' }))];
 }
-// 여행비는 늘 내 돈으로 낸다. 학생 때는 내 몫만 어린이·학생 값으로 내고, 어른이 되면 가족 몫까지 내가 내며 친구와는 나누어 낸다.
-const YOUNG = { k: 0.3, t: 0.5 };
-export function tripCost(s, placeId, ids) { const p = placeOf(placeId); const y = YOUNG[ageKey(s)]; if (y) return Math.round((p.cost * y) / 1000) * 1000; const kin = ids.filter((id) => KIN.includes(id)).length; return p.home ? p.cost : p.cost * (1 + kin); }
+// 고등학교까지는 부모님이 내신다. 대신 내 재산이 어느 만큼 있어야 하고, 부모님을 설득해야 한다. 대학생부터는 내 돈으로 가며 가족 몫까지 낸다. 친구와는 나누어 낸다.
+export function tripCost(s, placeId, ids) { const p = placeOf(placeId); if (ageKey(s) !== 'a') return 0; const kin = ids.filter((id) => KIN.includes(id)).length; return p.home ? p.cost : p.cost * (1 + kin); }
+// 내 재산: 현금에 투자까지 더하고 빚을 뺀 값
+export const worthOf = (s) => { try { return inv.isLoaded() ? inv.netWorth(s) : s.cash; } catch { return s.cash; } };
+export const needOf = (placeId) => { const p = placeOf(placeId); return p.abroad ? (p.slots >= 4 ? 5e7 : 1e7) : p.id === 'jeju' ? 1e6 : 0; };
+// s.plead = { lost: 거절당한 달, no: 이어서 거절당한 횟수, ok: 허락받은 여행지, at: 허락받은 달 }
+// 방학은 드물어서 학기 중에도 미리 말씀드린다. 허락은 여섯 달 동안 남아 방학에 떠날 수 있다.
+export const YES_FOR = 6;
+const allowed = (s, placeId) => s.plead?.ok === placeId && mon(s) - s.plead.at <= YES_FOR;
+const refused = (s) => s.plead?.lost === mon(s);
+export const oddsWord = (v) => (v < 0.4 ? '어렵다' : v < 0.65 ? '반반' : '좋다');
+export function asks(s, placeId) {
+  const p = placeOf(placeId), r = avgRank(s), b = bondOf(s, '부모님'), w = worthOf(s), x = w / Math.max(1e6, needOf(placeId));
+  const far = p.abroad ? (p.slots >= 4 ? -0.15 : -0.08) : p.slots === 1 ? 0.15 : p.id === 'jeju' ? 0 : 0.08, again = Math.min(0.3, (s.plead?.no ?? 0) * 0.1); // 거듭 말하면 조금씩 마음이 움직인다
+  const base = { grade: r == null ? 0.3 : r <= 3 ? 0.85 : r <= 10 ? 0.65 : r <= 20 ? 0.45 : 0.2, family: 0.4 + Math.max(0, Math.min(1, (b - 75) / 25)) * 0.4, money: x >= 10 ? 0.8 : x >= 3 ? 0.62 : x >= 1 ? 0.45 : 0.25 };
+  const sub = { grade: r == null ? '아직 보여 드릴 성적이 없다' : `최근 시험 평균 ${Math.round(r)}등`, family: b >= 90 ? '부모님과 아주 가깝다' : '부모님과 사이가 좋을수록 잘 통한다', money: `내 재산 ${krNum(Math.max(0, w))}원` };
+  return Object.keys(ASKS).map((key) => { const v = Math.max(0.05, Math.min(0.95, base[key] + far + again)); return { key, label: ASKS[key].label, sub: sub[key], p: v, word: oddsWord(v) }; });
+}
+export function plead(s, placeId, ids, key) {
+  const c = canTrip(s, placeId, ids); if (!c.ok) return c; if (!c.ask) return no('이미 허락을 받았습니다.'); const o = asks(s, placeId).find((a) => a.key === key); if (!o) return no('없는 말입니다.');
+  const won = roll(s, `plead${placeId}${key}`) < o.p, say1 = ASKS[key][won ? 'yes' : 'no'], who = ids.find((id) => PARENTS.includes(id));
+  s.plead = won ? { lost: null, no: 0, ok: placeId, at: mon(s) } : { ...s.plead, lost: mon(s), no: (s.plead?.no ?? 0) + 1 };
+  return { ok: true, won, later: !!c.later, who, text: say(say1[Math.floor(roll(s, 'pleadsay') * say1.length)], who) };
+}
 export function canTrip(s, placeId, ids = []) {
   const p = placeOf(placeId); if (!p) return no('없는 곳입니다.');
   const age = ageKey(s); if (s.ended || (p.home && age !== 'a')) return no('어른이 된 뒤에 열립니다.'); if (s.trip) return no('이미 떠나 있습니다.'); if (away(s)) return no('복무 중에는 휴가 때만 떠날 수 있습니다.');
-  if (!p.home && inTerm(s)) return no('학기 중입니다. 방학에 떠날 수 있습니다.');
-  if (p.months && !p.months.includes(s.month)) return no(`${p.months[0]}월부터 ${p.months.at(-1)}월까지 갈 수 있습니다.`);
+  const later = age !== 'a' && inTerm(s); if (!p.home && inTerm(s) && !later) return no('학기 중입니다. 방학에 떠날 수 있습니다.');
+  if (!later && p.months && !p.months.includes(s.month)) return no(`${p.months[0]}월부터 ${p.months.at(-1)}월까지 갈 수 있습니다.`);
   if (age === 'k' && p.abroad) return no('고등학생이 되면 부모님과 갈 수 있습니다.');
+  const need = age === 'a' ? 0 : needOf(placeId), worth = need ? worthOf(s) : 0; if (worth < need) return { ...no(`내 재산이 ${krNum(need)}원은 있어야 합니다. 지금 ${krNum(Math.max(0, worth))}원.`), need };
   if (p.abroad && ymd(s) >= PLAGUE[0] && ymd(s) <= PLAGUE[1]) return no('지금은 나라 밖으로 나가기 어렵습니다.');
   const last = s.trips?.filter((t) => !!placeOf(t.place)?.home === !!p.home).at(-1); if (last && mon(s) - last.at < TRIP_GAP) return no(p.home ? '지난 모임이 얼마 안 됐습니다.' : '지난 여행이 얼마 안 됐습니다.');
   if (age !== 'a' && p.abroad) { const far = s.trips?.filter((t) => placeOf(t.place)?.abroad).at(-1); if (far && mon(s) - far.at < 12) return no('나라 밖 여행은 한 해에 한 번입니다.'); }
   if (ids.length > TRIP_MAX) return no(`함께 갈 사람은 ${TRIP_MAX}명까지입니다.`); if (p.home && !ids.length) return no('부를 사람을 골라야 합니다.');
   if (ids.some((id) => !companions(s).some((c) => c.id === id))) return no('지금은 함께 갈 수 없는 사람이 있습니다.');
   if (age !== 'a' && !withParent(ids)) return no('부모님과 함께 가야 합니다.');
-  if (s.used + p.slots > s.capacity) return no(`활동 칸이 ${p.slots}칸 필요합니다.`);
+  if (!later && s.used + p.slots > s.capacity) return no(`활동 칸이 ${p.slots}칸 필요합니다.`);
+  if (age !== 'a') { if (allowed(s, placeId)) return later ? no('허락을 받았습니다. 방학이 되면 떠납니다.') : { ok: true, cost: 0 }; return refused(s) ? no('이번 달에는 거절당했습니다. 다음 달에 다시 말해 봅니다.') : { ok: true, cost: 0, ask: true, later }; }
   const cost = tripCost(s, placeId, ids); if (cost > Math.max(0, s.cash)) return { ...no('돈이 모자랍니다.'), cost };
   return { ok: true, cost };
 }
 // ── 여행에서 얻는 것: 큰 휴식, 여행 경험치, 처음 간 곳의 경험 ──
 const REST = [0, 30, 45, 55, 65], REST_HOME = 15, REST_BY = { good: 1, ok: 0.75, bad: 0.3 };
-export const TRIP_LV = [0, 6, 16, 32, 56], TRIP_NAME = ['첫걸음', '나들이꾼', '길눈 밝은 사람', '여행가', '세계 여행가'];
-const lvOf = (exp) => TRIP_LV.filter((v) => exp >= v).length;
-// s.tour = { exp, got: [가 본 곳] }. 없던 저장은 다녀온 여행에서 만든다.
-function tourOf(s) {
-  if (s.tour) return s.tour; const got = []; let exp = 0;
-  for (const t of s.trips ?? []) { const p = placeOf(t.place); if (!p || p.home) continue; const first = !got.includes(p.id); if (first) got.push(p.id); exp += p.slots * (first ? 2 : 1); }
-  return { exp, got };
+// ── 여권: 가 본 곳마다 도장 하나. s.stamps = { 여행지: { at, ids, line, n } } ──
+export const SPOTS = PLACES.filter((p) => !p.home), STAMP_STEPS = [3, 6, 10, 15];
+// 도장이 없던 저장은 다녀온 여행에서 만든다. 날짜를 모르는 곳은 at이 null이다.
+export function stampsOf(s) {
+  if (s.stamps) return s.stamps; const out = {};
+  for (const t of s.trips ?? []) { const p = placeOf(t.place); if (!p || p.home) continue; if (out[p.id]) out[p.id].n += 1; else out[p.id] = { at: t.at, ids: t.ids, line: t.line, n: 1 }; }
+  for (const id of s.tour?.got ?? []) out[id] ??= { at: null, ids: [], line: null, n: 1 };
+  return out;
 }
-export function tour(s) { const { exp, got } = tourOf(s), lv = lvOf(exp); return { exp, got, lv, name: TRIP_NAME[lv - 1], next: TRIP_LV[lv] ?? null, more: (lv - 1) * 10 }; }
+const moreOf = (n) => STAMP_STEPS.filter((v) => n >= v).length * 10;
+export function passport(s) {
+  const all = stampsOf(s), n = SPOTS.filter((p) => all[p.id]).length;
+  return { n, total: SPOTS.length, more: moreOf(n), next: STAMP_STEPS.find((v) => v > n) ?? null,
+    list: SPOTS.map((p) => { const x = all[p.id]; return { id: p.id, name: p.name, icon: p.icon, got: !!x, n: x?.n ?? 0, year: x?.at != null ? Math.floor(x.at / 12) : null, month: x?.at != null ? (x.at % 12) + 1 : null, who: x ? x.ids.map(nameOf).join(', ') || (x.at != null ? '혼자' : '') : '', line: x?.line ?? '' }; }) };
+}
 // 떠나기 전에 보여 주는 것. rest는 즐겁게 다녀왔을 때 풀리는 피곤함이다.
 export function tripGain(s, placeId) {
-  const p = placeOf(placeId), T = tour(s), first = !p.home && !T.got.includes(p.id), g = GAINS[p.id];
-  return { rest: p.home ? REST_HOME : Math.round(REST[p.slots] * (1 + T.more / 100)), exp: p.home ? 0 : p.slots * (first ? 2 : 1), first, title: g?.[0] ?? null, text: g?.[1] ?? null, stats: g ? [g[2], g[3]] : [] };
+  const p = placeOf(placeId), P = passport(s), first = !p.home && !stampsOf(s)[p.id], g = GAINS[p.id];
+  return { rest: p.home ? REST_HOME : Math.round(REST[p.slots] * (1 + P.more / 100)), first, count: P.n + (first ? 1 : 0), total: P.total, title: g?.[0] ?? null, text: g?.[1] ?? null, stats: g ? [g[2], g[3]] : [] };
 }
-function takeGain(s, p, grade) {
-  const g = tripGain(s, p.id), was = tour(s), before = s.stress, k = first(g) * p.slots; addStress(s, -Math.round(g.rest * REST_BY[grade]));
-  if (p.home) return { ...g, rest: Math.round(before - s.stress), up: null };
+function takeGain(s, p, grade, line) {
+  const g = tripGain(s, p.id), was = passport(s).more, before = s.stress, k = first(g) * p.slots; addStress(s, -Math.round(g.rest * REST_BY[grade]));
+  const rest = Math.round(before - s.stress); if (p.home) return { ...g, rest, up: null };
   raise(s, g.stats[0], 1.5 * k); raise(s, g.stats[1], 0.75 * k);
-  s.tour = { exp: was.exp + g.exp, got: g.first ? [...was.got, p.id] : was.got }; const now = tour(s);
-  return { ...g, rest: Math.round(before - s.stress), up: now.lv > was.lv ? now : null };
+  const all = stampsOf(s), old = all[p.id]; s.stamps = { ...all, [p.id]: old ? { ...old, n: old.n + 1 } : { at: s.trip.at, ids: [...s.trip.ids], line, n: 1 } }; delete s.tour;
+  const now = passport(s).more; return { ...g, rest, up: now > was ? now : null };
 }
 const first = (g) => (g.first ? 1 : 1 / 3); // 다시 간 곳에서는 삼분의 일만 는다
 const PHASES = ['길', '낮', '밤'];
 export const phaseName = (s) => (placeOf(s.trip.place).home ? ['차리는 시간', '한창때', '늦은 밤'] : ['가는 길', '둘째 날', '마지막 밤'])[s.trip.step];
 const kindOf = (s, ids) => (!ids.length ? 'a' : ids.some((id) => KIN.includes(id)) ? 'k' : ids.length === 1 && ids[0] === s.partner?.id ? 'l' : 'f');
 export function startTrip(s, placeId, ids = []) {
-  init(s); const c = canTrip(s, placeId, ids); if (!c.ok) return c; const p = placeOf(placeId);
-  s.used += p.slots; s.cash -= c.cost; s.trip = { place: placeId, ids: [...ids], at: mon(s), step: 0, mood: 0, low: null, kept: null }; return { ok: true };
+  init(s); const c = canTrip(s, placeId, ids); if (!c.ok) return c; if (c.ask) return no('먼저 부모님을 설득해야 합니다.'); const p = placeOf(placeId);
+  s.used += p.slots; s.cash -= c.cost; if (s.plead) s.plead = null; s.trip = { place: placeId, ids: [...ids], at: mon(s), step: 0, mood: 0, low: null, kept: null }; return { ok: true };
 }
 // 지금 펼쳐진 장면. {n}은 그 장면의 중심이 되는 사람이다.
 export function tripScene(s) {
@@ -255,15 +288,14 @@ export function tripChoose(s, i) {
 }
 export function endTrip(s) {
   const t = s.trip; if (!t) return no('떠나 있지 않습니다.'); const p = placeOf(t.place), left = 3 - t.step, mood = t.mood + left, grade = mood >= 4 ? 'good' : mood >= 1 ? 'ok' : 'bad';
+  const line = t.kept ?? (p.home ? '치우고 나니 새벽이었다.' : '돌아와서 짐을 풀었다.'), gain = takeGain(s, p, grade, line); // 다녀온 여행에 적기 전에 센다
   s.trip = null; for (const id of t.ids) warm(s, id, { good: 7, ok: 4, bad: -1 }[grade] * (p.home ? 0.6 : 1));
-  const gain = takeGain(s, p, grade); // 다녀온 여행에 적기 전에 센다
   const rift = grade === 'bad' && t.low ? openRift(s, t.low, '여행') : null, who = t.ids.map(nameOf).join(', ');
-  const line = t.kept ?? (p.home ? '치우고 나니 새벽이었다.' : '돌아와서 짐을 풀었다.');
   s.trips.push({ at: t.at, place: t.place, ids: t.ids, grade, line }); if (s.trips.length > 40) s.trips.shift();
   const text = { good: p.home ? '다들 신발을 신고도 한참을 문 앞에서 떠들다 갔다.' : '돌아오는 길에 벌써 다음 여행 이야기를 했다.', ok: p.home ? '조용해진 집에 웃음소리가 조금 남았다.' : '피곤했지만 다녀오길 잘했다.', bad: p.home ? '인사가 짧았다. 접시만 많이 남았다.' : '돌아오는 길에는 아무도 말이 없었다.' }[grade];
   return { ok: true, grade, text: rift ? `${text} ${say(KIN.includes(t.low) ? '{n:은/는} 집에 와서도 말수가 적었다.' : WHY.여행.text, t.low)}` : text, who, place: p.name, line, rift: !!rift, gain };
 }
-export const visited = (s) => new Set((s.trips ?? []).map((t) => t.place));
+export const visited = (s) => new Set(Object.keys(stampsOf(s)));
 export const tripAlbum = (s) => [...(s.trips ?? [])].reverse().map((t) => ({ ...t, name: placeOf(t.place)?.name ?? '', bg: placeOf(t.place)?.bg, year: Math.floor(t.at / 12), month: (t.at % 12) + 1, who: t.ids.map(nameOf).join(', ') || '혼자' }));
 
 // ───────── 이야기와 이어 주기 ─────────

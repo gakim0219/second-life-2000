@@ -8,6 +8,8 @@ import * as invest from './invest.js';
 import { dropStories } from './pace.js';
 import * as capital from './capital.js';
 import * as deals from './deals.js';
+import * as teams from './teams.js';
+import * as growth from './growth.js';
 
 // ---------- 표 ----------
 export const STAGES = [
@@ -24,13 +26,13 @@ export const STAGE_MIN_MONTHS = 30; // 단계마다 최소한 버텨야 하는 �
 const STAGE_MIN = [STAGE_MIN_MONTHS, STAGE_MIN_MONTHS, 42, 48]; // 클수록 다음 단계까지 오래 걸린다
 export const SCALE_MAX = [3, 3, 3, 2.5, 1.5]; // 단계 안에서 커지는 규모 배율. 문서 승급 매출은 이 규모까지 키워야 닿는다.
 const RENT = [4e5, 3e6, 2e7, 1.2e8, 6e8];
-const ANON_RATE = [0.3, 0.35, 0.42, 0.5, 0.55]; // 이름 없는 직원 인건비 = 평균 매출의 비율. 커질수록 조직 비용이 는다.
+const ANON_RATE = [0.3, 0.35, 0.42, 0.5, 0.52]; // 이름 없는 직원 인건비 = 평균 매출의 비율. 커질수록 조직 비용이 는다.
 const GRADES = ['초급', '실무', '핵심', '임원'];
 const SALARY = { 초급: [25e6, 32e6, 40e6], 실무: [40e6, 50e6, 65e6], 핵심: [70e6, 90e6, 120e6], 임원: [150e6, 200e6, 300e6] };
 const FEE = 0.012; // 투자자문 연 수수료율
 const AUM_REF = 2e10; // 이 규모에서 초과수익이 절반으로 줄어듦
 // 물건값(재료, 수수료, 배송). 회사가 클수록 남는 비율이 준다.
-const GOODS = [0, 0.1, 0.18, 0.21, 0.19];
+const GOODS = [0, 0.1, 0.18, 0.21, 0.17];
 const OWNER_PAY = [1.5e6, 4e6, 1e7, 2.5e7, 6e7]; // 대표 월급(단계마다, 세금 떼기 전)
 const PAY_NET = [0.95, 0.88, 0.78, 0.68, 0.6];
 export const PAY_LEVELS = [['받지 않는다', 0], ['절반만 받는다', 0.5], ['제대로 받는다', 1]];
@@ -57,7 +59,7 @@ export const INDUSTRIES = {
     open: (s) => stageOf(s) === '사회인' || '졸업 후에 열립니다.' },
   게임회사: { start: 5e7, core: ['개발', '디자인', '기획·PM'], fixed: 0.02, mult: 1.2, revK: 1.27, 전용: ['기획', '개발 스프린트', '시험 서비스', '출시', '운영'],
     open: (s) => stageOf(s) === '사회인' || '졸업 후에 열립니다.' },
-  'IT 플랫폼': { start: 3e7, core: ['개발', '데이터·AI', '기획·PM'], fixed: 0.1, mult: 1.4, revK: 0.65, 전용: ['기능 출시', '사용자 모으기', '수익 모델 시험'],
+  'IT 플랫폼': { start: 3e7, core: ['개발', '데이터·AI', '기획·PM'], fixed: 0.1, mult: 1.4, revK: 0.69, 전용: ['기능 출시', '사용자 모으기', '수익 모델 시험'],
     open: (s) => (['대학', '사회인'].includes(stageOf(s)) && s.year >= 2012) || '2012년부터 열립니다.' },
   연예기획사: { start: 3e8, core: ['콘텐츠·영상', '마케팅', '법무'], fixed: 0.03, mult: 1.0, revK: 1.05, 전용: ['오디션', '연습생 관리', '데뷔', '공연', '해외 진출'],
     open: (s) => (stageOf(s) === '사회인' && tierOf(s.stats.인맥) >= 3) || '졸업 후, 인맥 3구간부터 열립니다.' },
@@ -80,6 +82,7 @@ export function init(s) {
   for (const c of [s.company, s.company2]) if (c && c.industry && c.paid === undefined) { // 예전 저장: 지금까지 쌓인 돈은 모두 내가 뺄 수 있는 돈으로 본다
     c.paid = INDUSTRIES[c.industry]?.start ?? 0; c.earned = Math.max(0, (c.cash ?? 0) - (c.loans ?? []).reduce((a, l) => a + l.principal, 0) - c.paid);
   }
+  for (const c of [s.company, s.company2]) if (c && c.industry && c.staff && !c.crew) { teams.init(c); c.cut ??= growth.CUT_BASE; }
   s.companyMeta.sold ??= null; s.companyMeta.scenes ??= []; s.companyMeta.done ??= [];
   return s;
 }
@@ -93,6 +96,7 @@ export function rnd(s, tag) { // 결정적 난수 0~1
 const log = (s, t) => s.log.push(t);
 const ind = (c) => INDUSTRIES[c.industry];
 export const companies = (s) => [s.company, s.company2].filter(Boolean);
+export const env = () => ENV;
 const target = (s, o = {}) => (o.second ? s.company2 : s.company);
 
 // ---------- 채용 데이터 ----------
@@ -118,6 +122,11 @@ export function gradeAt(h, year) { // 시기별 표에서 그 해의 등급
     if (up) return { 등급: GRADES[i + up], 실력구간: Math.min(5, pick.r.실력구간 + up) };
   }
   return { 등급: pick.r.등급, 실력구간: pick.r.실력구간 };
+}
+// 우리 직원의 지금 등급. 회사에서 키운 만큼(m.plus) 자료보다 앞서 자란다.
+export function gradeOf(s, m) {
+  const h = BY.get(m.id); if (!h) return { 등급: GRADES[0], 실력구간: 1 }; const g = gradeAt(h, s.year), up = m.plus ?? 0;
+  return up ? { 등급: GRADES[Math.min(3, GRADES.indexOf(g.등급) + Math.floor(up / 2))], 실력구간: Math.min(5, g.실력구간 + up) } : g;
 }
 // 그 해에 뽑을 수 있는 사람인지. 자료는 2026년까지라서, 그때까지 일하던 사람은 정년까지 계속 뽑을 수 있다.
 export const canHireIn = (h, year) => { const [a, b] = h.채용_가능기간; return year >= a && (year <= b || (b >= 2026 && year - (h.출생연도 ?? 1985) <= HIRE_AGE_MAX)); };
@@ -154,10 +163,10 @@ export const repTier = (c) => (c.rep < 35 ? 1 : c.rep < 65 ? 2 : 3);
 export const repLabel = (c) => ['나쁨', '보통', '좋음'][repTier(c) - 1];
 export function teamLevel(s, c, role) {
   let best = 1;
-  for (const m of c.staff) { const h = BY.get(m.id); if (h && h.직군 === role) best = Math.max(best, gradeAt(h, s.year).실력구간); }
+  for (const m of c.staff) { const h = BY.get(m.id); if (h && h.직군 === role) best = Math.max(best, gradeOf(s, m).실력구간); }
   return best;
 }
-export function teamLevels(s, c) { const r = {}; for (const m of c.staff) { const h = BY.get(m.id); if (h) r[h.직군] = Math.max(r[h.직군] ?? 1, gradeAt(h, s.year).실력구간); } return r; }
+export function teamLevels(s, c) { const r = {}; for (const m of c.staff) { const h = BY.get(m.id); if (h) r[h.직군] = Math.max(r[h.직군] ?? 1, gradeOf(s, m).실력구간); } return r; }
 function ceilingOf(s, c) {
   const best = Math.max(1, ...ind(c).core.map((r) => teamLevel(s, c, r)));
   const owner = Math.max(1, tierOf(s.stats.지능) - 1);
@@ -170,9 +179,7 @@ function ownerMult(s, c) {
   return OWNER[t - 1];
 }
 export function headcount(c) {
-  const [lo, hi] = STAGES[c.stage - 1].직원;
-  const q = clamp(c.avgRev / BASE[c.stage - 1], 0, 1.5) / 1.5;
-  return Math.max(c.staff.length + 1, Math.round(lo + (hi - lo) * q));
+  return c.staff.length + 1 + teams.crewTotal(c);
 }
 
 function newCompany(s, industry, name, start, loan) {
@@ -181,7 +188,7 @@ function newCompany(s, industry, name, start, loan) {
     industry, name, founded: { year: s.year, month: s.month }, stage: 1, cash: start, p: 5, rep: 50, equity: 100,
     staff: [], alumni: [], interview: { list: [] }, loans: loan > 0 ? [{ principal: loan, rate: baseRate(s.year) + 0.015 }] : [],
     hist: [], avgRev: 0, scale: 1, stageAt: s.year * 12 + s.month - 1, negMonths: 0, crisis: null, warned: false, salesBoost: 0, clients: 0, pitch: 0, care: 0, careYear: 0,
-    paid: start - (loan > 0 ? loan : 0), earned: 0, pay: 0, subs: [],
+    paid: start - (loan > 0 ? loan : 0), earned: 0, pay: 0, cut: growth.CUT_BASE, subs: [],
     profitYears: 0, listed: false, ventureStage: 0, restructure: 0, scouted: false,
     x: industry === '투자자문사' ? { aum: 0, rule: 1, research: 0, compliance: 0, ret: [] }
       : industry === '뷰티·커머스' ? { stock: 0, overseas: false }
@@ -298,6 +305,7 @@ export function revenueBreakdown(s, c, env = ENV) {
     default:
   }
   total *= ind(c).revK ?? 1; // 업종 균형값(scripts/balance_sim.mjs)
+  const tf = teams.effects(s, c), push = growth.pushOf(c); total *= tf.sell * push.rev; // 팀의 힘과 성장 투자
   if (c.wind) total *= c.wind.rev; // 요즘 닥친 일의 영향
   const subs = deals.subTotals(s, c).rev; total += subs; // 사 온 회사들의 매출
   return { base, prod, market, owner, team, rep, sales, scale, formula, total: Math.max(0, fin(total)), subs, 제품력: lv, note };
@@ -309,9 +317,9 @@ export function costsOf(s, c, rev = revenueBreakdown(s, c).total) {
   const sub = deals.subTotals(s, c);
   const basis = Math.max(c.avgRev - sub.rev, 0.5 * BASE[c.stage - 1] * PROD[lv - 1]);
   const rs = c.restructure > 0 ? 0.7 : 1;
-  const anon = ANON_RATE[c.stage - 1] * basis * rs;
+  const tf = teams.effects(s, c), anon = ANON_RATE[c.stage - 1] * basis * rs * teams.crewRate(c) * tf.office;
   const infl = Math.max(0.7, 1.025 ** (s.year - 2010));
-  const rent = RENT[c.stage - 1] * infl * rs;
+  const rent = RENT[c.stage - 1] * infl * rs * tf.office;
   const B = BASE[c.stage - 1]; const x = c.x;
   let fixed = ind(c).fixed * B;
   switch (c.industry) {
@@ -323,7 +331,7 @@ export function costsOf(s, c, rev = revenueBreakdown(s, c).total) {
   }
   const interest = c.loans.reduce((a, l) => a + l.principal * l.rate / 12, 0);
   const listed = c.listed ? rev * 0.01 : 0;
-  const goods = Math.max(0, rev - sub.rev) * GOODS[c.stage - 1], owner = c.retired ? 0 : OWNER_PAY[c.stage - 1] * (c.pay ?? 0);
+  const goods = Math.max(0, rev - sub.rev) * GOODS[c.stage - 1] * tf.goods, owner = c.retired ? 0 : OWNER_PAY[c.stage - 1] * (c.pay ?? 0);
   const total = payroll + anon + goods + rent + fixed + interest + listed + owner + sub.cost;
   return { payroll, anon, goods, rent, fixed, interest, listed, owner, subs: sub.cost, total: fin(total) };
 }
@@ -337,6 +345,7 @@ function canWork(s, o = {}) {
   return { ok: true };
 }
 const cap = (s, c) => ceilingOf(s, c) * 20 + 19;
+export const capP = cap;
 const addP = (s, c, v) => { c.p = clamp(c.p + v, 0, cap(s, c)); };
 const spend = (c, v) => { c.cash -= v; };
 export function canCompanyDo(s, name, opts = {}) {
@@ -462,7 +471,7 @@ function pickCandidates(s, c) {
     if (ind(c).core.includes(h.직군)) w += 1;
     // 승급에 필요한 등급이 아직 없으면 그런 사람이 명단에 오르기 쉽다.
     const need = c.stage === 2 ? ['핵심', '임원'] : c.stage === 3 ? ['임원'] : null;
-    if (need && need.includes(gradeAt(h, s.year).등급) && !c.staff.some((m) => { const b = BY.get(m.id); return b && need.includes(gradeAt(b, s.year).등급); })) w += 1.5;
+    if (need && need.includes(gradeAt(h, s.year).등급) && !c.staff.some((m) => { const b = BY.get(m.id); return b && need.includes(gradeOf(s, m).등급); })) w += 1.5;
     return { h, w };
   }).sort((x, y) => y.w - x.w).slice(0, 3);
   const mem = tierOf(s.stats.지능) >= 3 && s.year <= 2026;
@@ -828,18 +837,22 @@ function monthlyOne(s, c, env) {
     }
     default:
   }
-  const cost = costsOf(s, c, rev);
-  const profit = rev - cost.total;
+  const plan = growth.settle(s, c), push = growth.pushOf(c), tf = teams.effects(s, c); rev *= plan.rev;
+  const cost = costsOf(s, c, rev); cost.total += rev * plan.cost;
+  const gross = rev - cost.total, mine = growth.cutOf(c, rev, gross), profit = gross - mine; // 매출에서 떼어 내 통장으로 보내는 몫
   c.cash = fin(c.cash + profit); c.earned = fin((c.earned ?? 0) + profit);
   if (cost.owner > 0) capital.give(s, `${c.name} 대표 월급`, payOf(c), 'salary');
+  const cutNet = Math.round(mine * PAY_NET[c.stage - 1]); if (mine > 0) capital.give(s, `${c.name} 매출 몫`, cutNet, 'dividends');
+  c.income = { pay: cost.owner > 0 ? payOf(c) : 0, cut: cutNet };
   c.hist.push({ rev, profit, cost: cost.total }); if (c.hist.length > 12) c.hist.shift();
   const last = c.hist.slice(-3); c.avgRev = last.reduce((a, h) => a + h.rev, 0) / last.length;
   // 제품력과 평판의 느린 움직임
   const lvs = ind(c).core.map((r) => teamLevel(s, c, r) - 1).sort((a, b) => b - a).slice(0, 3);
-  addP(s, c, 0.4 * lvs.reduce((a, v) => a + v, 0) - 0.9);
-  c.rep = clamp(c.rep + (50 - c.rep) * 0.02 + (c.cash < 0 ? -1 : 0), 0, 100);
+  addP(s, c, 0.4 * lvs.reduce((a, v) => a + v, 0) - 0.9 + tf.make + push.p);
+  c.rep = clamp(c.rep + push.rep + (50 - c.rep) * 0.02 + (c.cash < 0 ? -1 : 0), 0, 100);
   // 단계 안에서 규모가 자란다. 흑자이고 제품력이 받쳐 줄수록 빠르다.
-  c.scale = clamp((c.scale ?? 1) + (profit > 0 ? (0.012 + 0.004 * (rev0.제품력 - 1)) * [1, 1, 0.8, 0.6, 0.4][c.stage - 1] : -0.005), 1, SCALE_MAX[c.stage - 1]);
+  c.scale = clamp((c.scale ?? 1) + (profit > 0 ? (0.012 + 0.004 * (rev0.제품력 - 1)) * [1, 1, 0.8, 0.6, 0.4][c.stage - 1] * tf.grow : -0.005) + plan.scale + push.scale, 1, SCALE_MAX[c.stage - 1]);
+  c.news = [...teams.monthly(s, c), growth.pushMonth(c)].filter(Boolean).slice(0, 4); for (const n of c.news) log(s, n);
   // 대출 이자는 비용에 이미 포함. 한 달치 효과 초기화
   c.salesBoost = 0; if (c.restructure > 0) c.restructure -= 1;
   // 위기
@@ -857,15 +870,15 @@ function yearEnd(s, c) {
   c.profitYears = profit12 > 0 && c.hist.length >= 12 ? c.profitYears + 1 : 0;
   const tax = Math.round(Math.max(0, profit12) * CORP_TAX); c.cash -= tax; c.earned = (c.earned ?? 0) - tax; c.lastProfit = Math.max(0, profit12 - tax); // 법인세
   // 연봉 협상과 이직
-  const leaving = [];
+  const leaving = [], stay = teams.effects(s, c).stay;
   for (const m of c.staff) {
     const h = BY.get(m.id); if (!h) continue;
-    const g = gradeAt(h, s.year); const mk = salaryOf(g.등급, s.year) * m.pay;
+    const g = gradeOf(s, m); const mk = salaryOf(g.등급, s.year) * m.pay * (m.head ? teams.HEAD_PAY : 1);
     const afford = c.cash > m.salary * 0.5;
     if (mk > m.salary * 1.001) { if (afford) { m.salary = toMan(mk); m.unpaid = false; } else m.unpaid = true; }
     let p = { 낮음: 0.05, 보통: 0.12, 높음: 0.25 }[h.이직_위험] ?? 0.12;
     p += m.unpaid ? 0.15 : 0; p += [0.08, 0, -0.05][repTier(c) - 1]; p -= Math.min(0.12, 0.04 * c.careYear);
-    if (m.equity > 0) p -= 0.05;
+    if (m.equity > 0) p -= 0.05; if (m.head) p -= 0.04; if (m.hurt) { p += 0.12; m.hurt = false; } p -= stay;
     if (c.cash < 0) p += 0.1;
     p = clamp(p, 0.01, 0.6);
     if (rnd(s, 'leave' + m.id) < p || (s.year > 2026 && s.year - (h.출생연도 ?? 1985) > HIRE_AGE_MAX)) leaving.push(m);
@@ -879,10 +892,10 @@ function promote(s, c) {
   const n = c.stage;
   if (n < 5) {
     const th = PROMO[n];
-    const hasGrade = (gs) => c.staff.some((m) => { const h = BY.get(m.id); return h && gs.includes(gradeAt(h, s.year).등급); });
+    const hasGrade = (gs) => c.staff.some((m) => { const h = BY.get(m.id); return h && gs.includes(gradeOf(s, m).등급); });
     const gate = n === 2 ? hasGrade(['핵심', '임원']) : n === 3 ? hasGrade(['임원']) : n === 4 ? c.listed : true;
     const held = ym(s) - (c.stageAt ?? -Infinity) >= STAGE_MIN[n - 1];
-    if (c.hist.length >= 12 && rev12 >= th && gate && held) { c.stage += 1; c.scale = 1; c.stageAt = ym(s); log(s, `${c.name}이(가) ${STAGES[c.stage - 1].이름}이(가) 됐습니다.`); }
+    if (c.hist.length >= 12 && rev12 >= th && gate && held) { c.stage += 1; teams.onPromote(c); c.scale = 1; c.stageAt = ym(s); log(s, `${c.name}이(가) ${STAGES[c.stage - 1].이름}이(가) 됐습니다.`); }
   }
 }
 export function onMonth(s, env = ENV) {

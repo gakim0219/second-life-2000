@@ -5,7 +5,7 @@ import * as saves from './saves.js';
 import { deserialize } from './state.js';
 import { h, loadArt, preloadArt } from './ui.js';
 import { loadEvents } from './events.js';
-import { updateChrome } from './screens/chrome.js';
+import { updateChrome } from './screens/chrome.js'; import './glass.js';
 import './screens/common.js'; // 장소 키 표를 ui.js에 넣는다
 import * as invest from './invest.js'; import * as company from './company.js'; import * as love from './love.js'; import * as network from './network.js'; import * as review from './review.js';
 import { onMonth } from './core.js';

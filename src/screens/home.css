@@ -38,3 +38,4 @@
 .sound-row input[type=range]{width:100%;min-height:44px;padding:0;border:0;background:none;accent-color:var(--gold)}
 .sound-row input[type=range]:disabled{opacity:.4}
 .h-refill{margin:-4px 0 0;width:100%}
+.glass-row .btn[aria-pressed=true]{border-color:var(--gold);background:#ffd9a033;color:var(--gold)}

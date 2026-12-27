@@ -59,3 +59,9 @@ details summary{cursor:pointer;min-height:32px}
 .co-sub{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--panel2);padding-top:10px}.co-sub span{display:block}.co-sub-btn{width:auto;flex:none}
 .co-target.gone{opacity:.55}.co-bids .btn,.co-pay .btn{padding:8px}.co-pay .btn[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 .co-cashbox{display:grid}
+/* 탭, 회의, 팀 */
+.co-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:20px;background:var(--glass);border:1px solid var(--line)}.co-tabs button{border-radius:16px;font-weight:650;color:var(--on2)}.co-tabs button[aria-pressed=true]{background:var(--gold);color:var(--gold-ink)}
+.co-plan{display:grid;gap:2px;text-align:left}.co-plan .small{font-weight:400;color:var(--ink2)}.co-plan[aria-pressed=true],.co-moves .btn[aria-pressed=true]{border-color:var(--gold);background:#ffd9a033}.co-plan[aria-pressed=true] b::before{content:'✓ ';color:var(--gold)}
+.co-report{border-left:3px solid var(--gold)}.co-report p,.co-meet p{margin:0}.co-good{color:var(--leaf)}.co-grade-word{font-weight:700;color:var(--ink2)}.co-grade-word.g0{color:var(--up)}.co-grade-word.g2,.co-grade-word.g3{color:var(--leaf)}.co-news{color:var(--gold)}
+.co-locked{display:flex;justify-content:space-between;align-items:center;color:var(--on2)}.co-power{color:var(--gold);font-weight:700}.co-crew{border-top:1px solid var(--panel2);padding-top:10px}.co-teamcard p{margin:0}
+.grid4.co-pay .btn{padding:8px 4px;font-size:.8rem;word-break:keep-all}.co-moves .btn{padding:8px}

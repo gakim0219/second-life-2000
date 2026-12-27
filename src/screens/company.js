@@ -3,6 +3,7 @@ import { h, won as exact, pips, photo } from '../ui.js';
 import { stageOf } from '../rules.js';
 import * as co from '../company.js';
 import { dealCard, listingCard, stockCard } from './company_deals.js';
+import { growCard, incomeCard, investCard, meetingCard, memberSheet, reportCard, teamTab } from './company_teams.js';
 import { nextBar } from './common.js';
 import { josa } from '../tokens.js';
 
@@ -57,7 +58,9 @@ const GIG = { 연습: '이번 달은 연습실 불을 늦게까지 켰습니다.
 const RISK = { 낮음: '오래 있을 사람입니다.', 보통: '좋은 제안이 오면 흔들릴 수 있습니다.', 높음: '오래 붙잡기 어려운 사람입니다.' };
 
 let note = null;
-export const setNote = (s, text) => { note = { text, at: ym(s) }; };
+export const setNote = (s, text) => { note = text ? { text, at: ym(s) } : null; };
+let tab = '이달';
+const TABS = ['이달', '팀', '성장', '돈'];
 
 // ---------- 작은 조각 ----------
 export const lock = (why) => h('span', { className: 'chip lock', text: why === SLOT ? '칸 없음' : why });
@@ -66,10 +69,10 @@ function tile({ label, sub, check, onClick, cls = '', meta }) {
   return h('button', { type: 'button', className: `btn co-tile ${cls}`, disabled: !!locked, on: { click: onClick } },
     h('b', { text: label }), sub ? h('span', { className: 'co-tile-sub', text: sub }) : null, meta ? h('span', { className: 'co-tile-meta', text: meta }) : null, locked ? lock(check.why) : null);
 }
-function avatar(who, name, s, cls = '') {
+export function avatar(who, name, s, cls = '') {
   return h('span', { className: `co-av ${cls}`, 'aria-hidden': 'true' }, h('span', { text: (name ?? '?').slice(0, 1) }), who ? photo(who, stageOf(s)) : null);
 }
-const meter = (label, frac, tail) => h('div', { className: 'co-meter-row' }, h('span', { className: 'co-meter-label', text: label }),
+export const meter = (label, frac, tail) => h('div', { className: 'co-meter-row' }, h('span', { className: 'co-meter-label', text: label }),
   h('span', { className: 'co-meter' }, h('i', { style: `width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%` })), tail ? h('span', { className: 'small', text: tail }) : null);
 function slots(s) {
   const left = Math.max(0, s.capacity - s.used);
@@ -134,7 +137,7 @@ function foundSheet(ctx, name, second) {
 }
 
 // ---------- 운영 ----------
-function hero(ctx, c, p) {
+function hero(ctx, c, p, opts) {
   const s = ctx.s;
   const el = h('section', { className: 'co-hero' },
     h('div', { className: 'co-hero-top' },
@@ -142,9 +145,9 @@ function hero(ctx, c, p) {
       h('h2', { className: 'co-name', text: p.name })),
     h('div', { className: 'co-team' },
       h('div', { className: 'co-mate' }, h('span', { className: 'co-av big me', 'aria-hidden': 'true' }, h('span', { text: '나' }), photo('me', stageOf(s), s.sex)), h('span', { className: 'co-mate-name', text: '대표' })),
-      c.staff.map((m) => { const hr = co.hireById(m.id); const g = hr ? co.gradeAt(hr, s.year) : null;
-        return h('button', { type: 'button', className: 'co-mate', on: { click: () => staffSheet(ctx, c) } }, avatar(m.id, hr?.이름, s, 'big'), h('span', { className: 'co-mate-name', text: hr?.이름 ?? '직원' }), h('span', { className: 'co-grade', text: g?.등급 ?? '' })); }),
-      c.staff.length < p.직원칸 ? h('button', { type: 'button', className: 'co-mate', 'aria-label': '직원 보기', on: { click: () => staffSheet(ctx, c) } }, h('span', { className: 'co-av big empty', 'aria-hidden': 'true' }, h('span', { text: '＋' })), h('span', { className: 'co-mate-name', text: `${c.staff.length}/${p.직원칸}자리` })) : null));
+      c.staff.map((m) => { const hr = co.hireById(m.id); const g = hr ? co.gradeOf(s, m) : null;
+        return h('button', { type: 'button', className: 'co-mate', on: { click: () => memberSheet(ctx, m.id, opts) } }, avatar(m.id, hr?.이름, s, 'big'), h('span', { className: 'co-mate-name', text: hr?.이름 ?? '직원' }), h('span', { className: 'co-grade', text: m.head ? '팀장' : g?.등급 ?? '' })); }),
+      c.staff.length < p.직원칸 ? h('button', { type: 'button', className: 'co-mate', 'aria-label': '팀 보기', on: { click: () => { tab = '팀'; ctx.refresh(); } } }, h('span', { className: 'co-av big empty', 'aria-hidden': 'true' }, h('span', { text: '＋' })), h('span', { className: 'co-mate-name', text: `${c.staff.length}/${p.직원칸}자리` })) : null));
   return el;
 }
 function numbers(ctx, c, p, opts) {
@@ -158,11 +161,11 @@ function numbers(ctx, c, p, opts) {
     rb.note ? h('p', { className: 'small co-warn', text: `${rb.note}: 물건이 모자라 매출이 줄고 있습니다.` }) : null,
     c.wind ? h('p', { className: 'small co-warn-soft', text: c.wind.rev >= 1 ? `요즘 바람이 좋습니다. 매출이 평소보다 많습니다. ${c.wind.left}달 남았습니다.` : `지난 일의 영향으로 매출이 줄었습니다. ${c.wind.left}달 남았습니다.` }) : null,
     c.warned ? h('p', { className: 'small co-warn', text: '다음 달 현금이 모자랄 조짐이 보입니다.' }) : null,
-    h('div', { className: 'grid3 co-mini' },
+    h('div', { className: 'grid4 co-mini' },
+      h('div', {}, h('span', { className: 'sub', text: '규모' }), h('b', { className: 'num', text: `${Math.round(((c.scale ?? 1) - 1) / (co.SCALE_MAX[c.stage - 1] - 1) * 100)}%` })),
       h('div', {}, h('span', { className: 'sub', text: '제품력' }), h('div', {}, pips(p.제품력))),
       h('div', {}, h('span', { className: 'sub', text: '평판' }), h('b', { text: p.평판 })),
-      h('div', {}, h('span', { className: 'sub', text: '내 지분' }), h('b', { className: 'num', text: `${Math.round(p.지분 * 10) / 10}%` }))),
-    p.다음승급매출 ? h('div', {}, meter('다음 단계', p.최근12개월매출 / p.다음승급매출), h('p', { className: 'small num', text: `최근 열두 달 매출 ${won(p.최근12개월매출)} / ${won(p.다음승급매출)}` })) : null);
+      h('div', {}, h('span', { className: 'sub', text: '내 지분' }), h('b', { className: 'num', text: `${Math.round(p.지분 * 10) / 10}%` }))));
 }
 function sceneCards(ctx) {
   const s = ctx.s;
@@ -199,10 +202,9 @@ function activities(ctx, c, opts) {
     const r = co.companyAct(s, a.name, opts);
     if (!apply(ctx, r)) return;
     setNote(s, a.done);
-    if (a.name === '면접 보기') interviewSheet(ctx, opts);
   };
   return h('section', { className: 'stack' }, h('div', { className: 'row between' }, h('h3', { text: '대표가 할 일' }), slots(s)),
-    h('div', { className: 'grid2' }, ACTS.map((a) => tile({ label: a.name, sub: a.sub, check: co.canCompanyDo(s, a.name, opts), meta: '칸 1', onClick: () => run(a) }))));
+    h('div', { className: 'grid2' }, ACTS.filter((a) => a.name !== '면접 보기').map((a) => tile({ label: a.name, sub: a.sub, check: co.canCompanyDo(s, a.name, opts), meta: '칸 1', onClick: () => run(a) }))));
 }
 function specialTile(ctx, c, key, opts) {
   const s = ctx.s; const o = { ...opts, key };
@@ -255,21 +257,18 @@ function secondCard(ctx) {
 function running(ctx, opts) {
   const s = ctx.s; const c = target(s, opts); const p = co.companyPanel(s, opts);
   const tabs = s.company2 ? h('div', { className: 'tabs' }, [[s.company, {}], [s.company2, { second: true }]].map(([x, o]) => h('button', { type: 'button', 'aria-pressed': String(x === c), text: x.name, on: { click: () => ctx.go('company', o, { replace: true }) } }))) : null;
-  const list = c.interview.list.length;
+  const body = { 이달: () => [reportCard(ctx, c), meetingCard(ctx, c, opts), numbers(ctx, c, p, opts), activities(ctx, c, opts), industryCard(ctx, c, p, opts)], 팀: () => teamTab(ctx, c, opts), 성장: () => [growCard(ctx, c, p), investCard(ctx, c, opts), stockCard(ctx, c, opts), listingCard(ctx, c, opts), dealCard(ctx, c, opts), secondCard(ctx)], 돈: () => moneyTab(ctx, c, opts) }[tab]().flat(Infinity).filter(Boolean);
   return h('div', { className: 'stack co' }, head(ctx, '회사', h('span', { className: 'small co-mine num', text: `내 돈 ${won(s.cash)}` })), tabs,
-    hero(ctx, c, p), sceneCards(ctx), crisisCard(ctx, c, opts), offerCard(ctx, c, opts), numbers(ctx, c, p, opts),
+    hero(ctx, c, p, opts), sceneCards(ctx), crisisCard(ctx, c, opts), offerCard(ctx, c, opts),
     note && note.at === ym(s) ? h('p', { className: 'co-note', role: 'status', text: note.text }) : null,
-    h('div', { className: 'grid3 co-menu' },
-      h('button', { type: 'button', className: 'btn sun', text: '돈', on: { click: () => moneySheet(ctx, opts) } }),
-      h('button', { type: 'button', className: 'btn', text: `직원 ${c.staff.length}`, on: { click: () => staffSheet(ctx, c) } }),
-      h('button', { type: 'button', className: 'btn', text: list ? `면접 ${list}` : '면접', on: { click: () => interviewSheet(ctx, opts) } })),
-    stockCard(ctx, c, opts), listingCard(ctx, c, opts), activities(ctx, c, opts), industryCard(ctx, c, p, opts), dealCard(ctx, c, opts), secondCard(ctx), nextBar(ctx));
+    h('div', { className: 'co-tabs', role: 'group', 'aria-label': '회사 메뉴' }, TABS.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), text: x, on: { click: () => { tab = x; ctx.refresh(); } } }))),
+    body, nextBar(ctx));
 }
 
 // ---------- 면접 ----------
 // 겸용 후보의 영입 설명 칸에는 자료 메모가 들어 있어 화면에 내지 않는다.
 const wants = (t) => (/겸용|추정한/.test(t ?? '') ? '' : t);
-function interviewSheet(ctx, opts) {
+export function interviewSheet(ctx, opts) {
   const s = ctx.s;
   liveSheet(ctx, (redraw, close) => {
     const list = co.interviewList(s, opts);
@@ -292,21 +291,6 @@ function interviewSheet(ctx, opts) {
           } } }, h('b', { text: o.label }), h('span', { className: 'chip', text: `연봉 ${won(sal)}${o.offer.equity ? ` · 지분 ${o.offer.equity}%` : ''}` }), o.fit ? null : lock(o.hint ?? '이 사람이 원하는 조건이 아닙니다.'));
         })))) ];
   });
-}
-
-// ---------- 직원 ----------
-function staffSheet(ctx, c) {
-  const s = ctx.s; const core = co.INDUSTRIES[c.industry].core;
-  ctx.sheet((close) => h('div', { className: 'stack co-sheet' }, sheetHead('직원', close),
-    h('div', { className: 'card stack co-state' }, h('b', { className: 'small', text: '이 업종에 꼭 필요한 자리' }), core.map((r) => h('div', { className: 'row between small' }, h('span', { text: r }), pips(co.teamLevel(s, c, r))))),
-    c.staff.length ? null : h('p', { text: '아직 이름 있는 직원이 없습니다.' }),
-    c.staff.map((m) => { const x = co.hireById(m.id); if (!x) return null; const g = co.gradeAt(x, s.year);
-      return h('article', { className: 'panel stack' },
-        h('div', { className: 'row' }, avatar(m.id, x.이름, s, 'big'), h('div', {}, h('b', { text: x.이름 }), h('div', { className: 'sub', text: `${x.직군} · ${g.등급} · ${m.joined.year}년 합류` }), pips(g.실력구간))),
-        x.특기 ? h('p', { className: 'small' }, h('b', { text: '특기 ' }), x.특기) : null, x.약점 ? h('p', { className: 'small' }, h('b', { text: '약점 ' }), x.약점) : null,
-        h('div', { className: 'row wrap' }, h('span', { className: 'small num', text: `연봉 ${won(m.salary)}` }), m.equity ? h('span', { className: 'small num', text: `지분 ${m.equity}%` }) : null),
-        m.unpaid ? h('p', { className: 'small co-warn', text: '시세만큼 못 올려 줘서 서운해합니다.' }) : null,
-        h('p', { className: 'small', text: RISK[x.이직_위험] ?? '' })); })));
 }
 
 // ---------- 게임 출시 ----------
@@ -368,20 +352,17 @@ function amountField(presets) {
   const row = h('div', { className: 'co-presets' }, presets.map(([label, v]) => h('button', { type: 'button', className: 'chip', text: label, on: { click: () => { input.value = String(Math.floor(v / 1e4)); } } })));
   return { input, row, value: () => Math.floor(Number(input.value) || 0) * 1e4 };
 }
-function moneySheet(ctx, opts) {
+function moneyTab(ctx, c, opts) {
   const s = ctx.s;
-  liveSheet(ctx, (redraw, close) => {
-    const c = target(s, opts);
-    if (!c) { close(); return []; }
     const p = co.companyPanel(s, opts);
-    const after = (r, text, leave) => { if (!r.ok) { ctx.toast(r.why); return; } setNote(s, text); ctx.toast(text); ctx.refresh(); if (leave) close(); else redraw(); };
+    const after = (r, text) => { if (!r.ok) { ctx.toast(r.why); return; } setNote(s, text); ctx.toast(text); ctx.refresh(); };
     const cash = amountField([['100만', 1e6], ['1천만', 1e7], ['1억', 1e8]]);
     const loan = amountField([['1천만', 1e7], ['1억', 1e8], ['한도까지', p.대출한도]]);
     const venture = dry(s, (x) => co.raiseVenture(x, opts));
     const offer = dry(s, (x) => co.seekBuyer(x, opts));
     const free = co.takeable(c);
     const cost = p.비용;
-    return [sheetHead('돈', close),
+    return [incomeCard(ctx, c, p, opts),
       h('div', { className: 'panel stack co-nums' },
         h('div', { className: 'row between small' }, h('span', { text: '회사 현금' }), h('b', { className: 'num', text: won(c.cash) })),
         h('div', { className: 'row between small' }, h('span', { text: '내 돈' }), h('b', { className: 'num', text: won(s.cash) })),
@@ -405,7 +386,6 @@ function moneySheet(ctx, opts) {
         c.listed && !c.retired ? h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '회장으로 물러납니다', '대표 칸이 빠지지 않고 제품은 직원에게 맡깁니다.', '물러난다', () => { const r = co.retire(s, opts); after(r, r.text ?? ''); }) } }, h('b', { text: '회장으로 물러나기' })) : null,
         c.offer ? h('p', { className: 'small', text: `${c.offer.buyer}의 제안을 받아 두었습니다. 회사 화면에서 답할 수 있습니다.` }) : h('button', { type: 'button', className: 'btn', disabled: !offer.ok, on: { click: () => { const r = co.seekBuyer(s, opts); after(r, r.text ?? '', true); } } }, h('b', { text: '살 곳 알아보기' }), offer.ok ? h('span', { className: 'chip', text: '값을 받아 보고 정합니다 · 칸 1' }) : lock(offer.why)),
         h('button', { type: 'button', className: 'btn', on: { click: () => confirmSheet(ctx, '문을 닫습니다', '남은 돈에서 빚을 갚습니다. 모자라면 일부가 대표 보증으로 내게 옵니다. 1년 뒤에 다시 창업할 수 있습니다.', '닫는다', () => { const r = co.closeCompany(s, opts); after(r, `${c.name}의 문을 닫았습니다.`, true); }) } }, h('b', { text: '폐업' })))];
-  });
 }
 
 export const screens = {

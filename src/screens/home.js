@@ -1,5 +1,6 @@
 import { endYear } from '../future.js';
 import { isAdmin, setAdmin } from '../admin.js';
+import { LEVELS, glass, setGlass } from '../glass.js';
 import { canChooseResidence, residenceOf, residenceOptions, moveResidence } from '../family.js';
 import { canChoose, promiseNote } from '../parents.js';
 import { islandNote } from '../../data/events_island.js';
@@ -231,12 +232,18 @@ function adminCard() {
     h('label', { className: 'row' }, box, h('span', { text: '켜기' })),
     h('p', { className: 'small sub', text: '켜면 사람 카드의 하트 아래에 지금 사이(호감도)가 숫자로 보입니다. 이 기기에만 저장됩니다.' }));
 }
+// 카드 유리가 비치는 정도
+function glassCard() {
+  const row = h('div', { className: 'grid3 glass-row' }), draw = () => row.replaceChildren(...LEVELS.map(([k, label]) => h('button', { type: 'button', className: 'btn', 'aria-pressed': String(glass() === k), text: label, on: { click: () => { setGlass(k); draw(); } } })));
+  draw(); return h('div', { className: 'card stack' }, h('h3', { text: '유리 진하기' }), row, h('p', { className: 'small sub', text: '맑게 하면 풍경이 잘 보이고, 진하게 하면 글자가 더 또렷합니다.' }));
+}
 function settings(ctx) {
   const out = h('textarea', { rows: 4, readOnly: true, 'aria-label': '저장 코드', hidden: true });
   const inp = h('textarea', { rows: 4, placeholder: '저장 코드를 붙여 넣으세요', 'aria-label': '불러올 저장 코드' });
   return h('div', { className: 'stack set' },
     h('div', { className: 'row between' }, h('h1', { text: '설정' }), h('button', { className: 'sheet-x', 'aria-label': '돌아가기', text: '✕', on: { click: () => ctx.back() } })),
     soundCard(),
+    glassCard(),
     adminCard(),
     h('div', { className: 'card stack' }, h('h3', { text: '저장·불러오기' }), slotPanel(ctx)),
     h('div', { className: 'card stack' }, h('h3', { text: '저장 코드 꺼내기' }), h('p', { className: 'sub', text: '다른 기기로 옮기거나 따로 보관할 때 씁니다.' }), out,

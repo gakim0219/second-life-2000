@@ -5,7 +5,7 @@ import { sfx, note, hush } from '../sound.js';
 
 const GOLD = '#eac477', ROSE = '#e8878c', INK = '#101722';
 export const live = { now: null, speed: 1 }; // 시험에서 시간을 직접 넘길 때 쓴다
-const BUTTONS = { fish: ['누르기'], golf: ['누르기'], tennis: ['왼쪽', '오른쪽'], music: ['왼쪽', '가운데', '오른쪽'], run: ['누르고 달리기'], swim: ['왼쪽', '숨', '오른쪽'], cook: FOODS.map(([n, i]) => `${i} ${n}`), photo: ['찰칵'], draw: COLORS.map(([n]) => n) };
+const BUTTONS = { fish: ['찌를 보며 기다리기'], golf: ['누르기'], tennis: ['왼쪽', '오른쪽'], music: ['왼쪽', '가운데', '오른쪽'], run: ['누르고 달리기'], swim: ['왼쪽', '숨', '오른쪽'], cook: FOODS.map(([n, i]) => `${i} ${n}`), photo: ['찰칵'], draw: COLORS.map(([n]) => n) };
 const FOUR = [['1'], ['2'], ['3'], ['4']];
 const KEYS = { fish: [[' ', 'Enter']], golf: [[' ', 'Enter']], tennis: [['ArrowLeft'], ['ArrowRight']], music: [['ArrowLeft', '1'], ['ArrowDown', '2'], ['ArrowRight', '3']], run: [[' ', 'Enter']], swim: [['ArrowLeft', '1'], ['ArrowUp', ' ', '2'], ['ArrowRight', '3']], cook: FOUR, photo: [[' ', 'Enter']], draw: FOUR };
 const disc = (c, x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); };
@@ -60,13 +60,14 @@ const DRAW = {
     sea.addColorStop(0, '#5f8fa3'); sea.addColorStop(0.35, '#2f6479'); sea.addColorStop(1, '#143447'); c.fillStyle = sea; c.fillRect(0, top, W, H - top); line(c, 0, top, W, top, '#ffffff55', 2);
     for (let i = 0; i < 9; i++) { const wy = top + 14 + i * i * 2.6 + i * 6, wx = ((i * 97 + t / (60 - i * 4)) % (W + 80)) - 60; line(c, wx, wy, wx + 26 + i * 5, wy, '#ffffff2e', 2); }
     if (g.phase === 'fight' || g.phase === 'caught') {
-      const k = g.dist / 110, fx = x + Math.sin(t / 260) * (14 + g.surge * 34), fy = H * (0.9 - 0.36 * k);
+      const k = g.dist / 110, fx = x + Math.sin(t / 260) * (14 + g.surge * 34), fy = H * (0.86 - 0.32 * k);
       line(c, W * 0.9, H, fx, fy, g.tension > 75 ? ROSE : '#ffffffcc', g.hold ? 2 : 1);
+      word(c, '낚싯대 쪽', W * 0.84, H - 12, 13); { const z = 1 + (1 - k) * 0.7, face = Math.cos(t / 260) > 0 ? 1 : -1; c.save(); c.translate(fx, fy + 16); c.scale(face * z, z); oval(c, 0, 0, 20, 9, '#0b1c28cc'); c.beginPath(); c.moveTo(-16, 0); c.lineTo(-31, -10); c.lineTo(-31, 10); c.closePath(); c.fillStyle = '#0b1c28cc'; c.fill(); c.restore(); } // 물속의 물고기 그림자
       for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(fx, fy, 12 + i * 10 + g.surge * 12, 4 + i * 3, 0, 0, 7); c.strokeStyle = `rgba(255,255,255,${0.6 - i * 0.17})`; c.lineWidth = 2; c.stroke(); }
       if (g.phase === 'caught') { word(c, '🐟', x, H * 0.45, 54); word(c, g.msg, x, H * 0.57, 20, GOLD); return; }
       word(c, '줄', 16, 30, 14, '#fff', 'left'); meter(c, 42, 18, W - 60, 14, g.tension / 100, g.tension > 75 ? ROSE : g.tension > 50 ? GOLD : '#8fc7a5');
-      word(c, '거리', 16, 58, 14, '#fff', 'left'); meter(c, 52, 46, W - 70, 14, 1 - g.dist / 100, '#9cc3e8');
-      if (g.surge > 0.55) word(c, '힘을 쓴다! 떼세요', x, H * 0.36, 18, ROSE);
+      word(c, '끌어온 만큼', 16, 58, 14, '#fff', 'left'); meter(c, 100, 46, W - 118, 14, 1 - g.dist / 100, '#9cc3e8');
+      if (g.tension > 75) word(c, '손 떼기!', x, H * 0.36, 30, ROSE); else if (!g.hold && g.tension <= 45) word(c, '꾹 누르기!', x, H * 0.36, 26, GOLD);
       return;
     }
     const sink = g.dip * 26 + Math.sin(t / 420) * 2; line(c, W * 0.9, H, x, y - 22 + sink, '#ffffff99', 1);
@@ -128,7 +129,7 @@ export function playGame(box, spec, bg, onDone) {
   const draw = () => { const W = canvas.clientWidth, H = canvas.clientHeight, d = Math.min(2, globalThis.devicePixelRatio || 1); if (!W) return; if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); } c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); DRAW[spec.id](c, g, W, H, clock); };
   const frame = (dt) => {
     if (over) return; clock += dt; for (let left = dt; left > 0; left -= 16) g.step(Math.min(16, left));
-    if (said.textContent !== g.msg) said.textContent = g.msg;
+    if (said.textContent !== g.msg) said.textContent = g.msg; if (g.label && btns[0].textContent !== g.label()) btns[0].textContent = g.label();
     if (g.phase !== seen.phase) { if (['caught', 'in', 'plate', 'look'].includes(g.phase)) sfx('good'); if (['lost', 'gasp', 'tired'].includes(g.phase)) sfx('close'); seen.phase = g.phase; }
     if (g.done) { const r = g.result(); stop(); sfx(r.score >= 40 ? 'good' : 'close'); onDone(r); return; } draw();
   };

@@ -8,16 +8,16 @@ const at = (list, lv) => list[lv - 1];
 // ───────── 낚시: 찌가 들어가면 누르고, 줄이 끊어지지 않게 누르고 떼며 감는다 ─────────
 export const FISH = [['피라미', 8, 16], ['붕어', 14, 34], ['우럭', 20, 42], ['방어', 45, 95], ['돗돔', 90, 170]];
 export function fishing({ lv, ease = 0, seed = 1 }) {
-  const R = rng(seed), [name, lo, hi] = at(FISH, lv), WINDOW = at([1100, 950, 850, 750, 650], lv) * (1 + ease), PULL = at([14, 20, 26, 31, 36], lv) * (1 - ease * 0.5);
+  const R = rng(seed), [name, lo, hi] = at(FISH, lv), WINDOW = at([2200, 1800, 1400, 1100, 900], lv) * (1 + ease), PULL = at([14, 20, 26, 31, 36], lv) * (1 - ease * 0.5);
   const g = { kind: 'fish', phase: 'wait', t: 0, cast: 0, casts: 3, tension: 20, dist: 100, hold: false, done: false, dip: 0, size: 0, surge: 0, msg: '찌가 쑥 들어가면 누르세요.' };
   let wait = 0, fakes = [], clock = 0, ph = R() * 6;
-  const cast = () => { g.phase = 'wait'; g.t = 0; wait = 1500 + R() * 2200; fakes = lv > 1 ? [wait * 0.35, ...(lv > 3 ? [wait * 0.65] : [])] : []; g.dip = 0; g.hold = false; g.big = clamp(R() * 0.75 + R() * 0.25); };
+  const cast = () => { g.phase = 'wait'; g.t = 0; wait = 1500 + R() * 2200; fakes = lv > 2 ? [wait * 0.35, ...(lv > 3 ? [wait * 0.65] : [])] : []; g.dip = 0; g.hold = false; g.big = clamp(R() * 0.75 + R() * 0.25); };
   const lose = (msg) => { g.cast += 1; g.msg = msg; g.phase = 'lost'; g.t = 0; g.hold = false; };
   cast();
   g.press = () => {
-    if (g.phase === 'wait') { if (g.t > 500) lose('너무 일찍 챘다.'); }
-    else if (g.phase === 'bite') { g.phase = 'fight'; g.t = 0; g.tension = 25; g.dist = 100; g.hold = true; g.msg = '꾹 누르면 감고, 떼면 줄이 느슨해집니다.'; }
-    else if (g.phase === 'fight') g.hold = true;
+    if (g.phase === 'wait') { if (lv <= 2) g.msg = '아직이다. 찌가 쑥 들어갈 때까지 기다리세요.'; else if (g.t > 500) lose('너무 일찍 챘다.'); }
+    else if (g.phase === 'bite') { g.phase = 'fight'; g.t = 0; g.tension = 25; g.dist = 100; g.hold = true; g.msg = '걸렸다! 단추를 꾹 누르고 계세요.'; }
+    else if (g.phase === 'fight') { if (!g.hold) g.dist -= 2; g.hold = true; } // 톡톡 눌러도 조금씩 감긴다
   };
   g.release = () => { g.hold = false; };
   g.step = (dt) => {
@@ -29,11 +29,15 @@ export function fishing({ lv, ease = 0, seed = 1 }) {
       g.surge = clamp(Math.sin(clock / at([900, 760, 660, 580, 520], lv) + ph) * 1.4 - 0.2); // 물고기가 힘을 쓰는 때
       g.tension += (g.hold ? 26 + PULL * (0.4 + g.surge * 1.6) : -48 + PULL * g.surge * 0.7) * k; g.dist += (g.hold ? -(20 - g.surge * 9) : 3 + g.surge * 5) * k;
       g.tension = Math.max(0, g.tension); g.dist = Math.min(110, g.dist);
-      if (g.tension >= 100) lose('줄이 끊어졌다.');
+      if (g.t > 900) g.msg = g.tension > 75 ? '줄이 끊어지겠다! 손을 떼세요.' : g.hold ? '잘 감고 있다. 줄이 붉어지면 떼세요.' : g.tension > 45 ? '줄이 느슨해질 때까지 잠깐 기다리세요.' : '이제 꾹 누르세요.';
+      if (g.tension >= 100 && lv <= 2) { g.tension = 45; g.hold = false; g.dist = Math.min(100, g.dist + 12); } // 쉬운 레벨에서는 끊어지지 않고 조금 풀려 나간다
+      else if (g.tension >= 100) lose('줄이 끊어졌다.');
       else if (g.dist <= 0) { g.phase = 'caught'; g.t = 0; g.size = Math.round(lo + (hi - lo) * g.big); g.msg = `${name}, ${g.size}cm!`; }
-      else if (g.t > 24000) lose('물고기가 바위 틈으로 숨었다.');
+      else if (g.t > (lv <= 2 ? 40000 : 24000)) lose('물고기가 바위 틈으로 숨었다.');
     } else if (g.phase === 'caught' && g.t > 1100) g.done = true;
   };
+  // 단추에 적을 말. 지금 할 일을 그대로 알려 준다.
+  g.label = () => (g.phase === 'bite' ? '지금 누르기!' : g.phase === 'fight' ? (g.tension > 75 ? '손 떼기!' : g.hold ? '감는 중' : g.tension > 45 ? '잠깐 기다리기' : '꾹 누르기') : g.phase === 'caught' ? '잡았다!' : '찌를 보며 기다리기');
   g.result = () => (g.size ? { score: Math.round(clamp(0.6 + 0.4 * g.big - g.cast * 0.1) * 100), value: g.size, detail: `${name} ${g.size}cm` } : { score: 10, value: 0, detail: '빈손' });
   return g;
 }
@@ -233,7 +237,7 @@ export function drawing({ lv, ease = 0, seed = 1 }) {
 
 // fmt: 기록을 글로 바꾸는 법(없으면 값과 unit). rule: 화면에 적는 방법. low: 작을수록 좋은 기록. unit: 기록 뒤에 붙는 말. foe: 함께 한 사람의 기록(고르게 흔들리는 0~1 r).
 export const GAMES = {
-  fish: { make: fishing, title: '찌를 보고 낚아채기', unit: 'cm', rule: ['찌가 쑥 들어가면 누른다.', '꾹 누르면 감고, 줄이 붉어지면 뗀다.', '세 번 던질 수 있다.'], foe: (lv, r) => { const [, lo, hi] = FISH[lv - 1]; return r < 0.2 ? 0 : Math.round(lo + (hi - lo) * (r - 0.2)); } },
+  fish: { make: fishing, title: '찌를 보고 낚아채기', unit: 'cm', rule: ['찌가 쑥 들어가고 \'지금!\'이 뜨면 한 번 누른다.', '물고기가 걸리면 꾹 눌러서 끌어온다.', '줄이 붉어지면 잠깐 떼고, 다시 꾹 누른다.'], foe: (lv, r) => { const [, lo, hi] = FISH[lv - 1]; return r < 0.2 ? 0 : Math.round(lo + (hi - lo) * (r - 0.2)); } },
   golf: { make: golf, title: '세 홀 치기', unit: '타', low: true, rule: ['화살표가 깃발을 향할 때 누른다.', '힘이 노란 줄에 올 때 한 번 더 누른다.', '적게 칠수록 좋다. 바람, 모래, 연못을 살핀다.'], foe: (lv, r) => 5 + Math.floor(r * 6) },
   tennis: { make: tennis, title: '받아치기', unit: '개', rule: ['공이 왼쪽으로 오면 왼쪽, 오른쪽으로 오면 오른쪽을 누른다.', '노란 줄에 닿는 순간이 가장 좋다.', '레벨이 높으면 휘는 공이 섞인다.'], foe: (lv, r) => 7 + Math.floor(r * 6) },
   run: { make: running, title: '숨 고르며 달리기', low: true, fmt: clockText, rule: ['누르고 있으면 빨라진다.', '숨이 줄면 떼서 고른다. 다 떨어지면 걷게 된다.', '오르막에서는 숨을 아끼고 내리막에서 달린다.'], foe: (lv, r) => Math.round(RUNS[lv - 1][1] * RUNS[lv - 1][2] * (0.98 + r * 0.45)) },

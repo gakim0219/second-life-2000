@@ -13,3 +13,5 @@
 .trip-view{height:150px;border-radius:12px;background-size:cover;background-position:center 40%}.trip-go h3{margin:0}
 .trip-text{font-size:1.02rem;line-height:1.7}.trip .meet-bg{min-height:300px}
 .trip-memo{display:flex;gap:12px;align-items:center;padding:10px}.trip-memo>i{flex:none;width:64px;height:78px;border-radius:12px;background-size:cover;background-position:center}.trip-memo>div{min-width:0}.trip-memo b,.trip-memo small{display:block}.trip-memo small{opacity:.75}.trip-memo p{margin:4px 0 0;font-size:.88rem}
+
+.trip-gains{display:grid;gap:8px}.trip-gains h4{margin:0;font-size:.86rem;color:var(--sun)}.trip-gain{display:flex;gap:10px;align-items:flex-start}.trip-gain>i{flex:none;width:28px;text-align:center;font-style:normal;font-size:1.15rem}.trip-gain b{display:block;font-size:.95rem}.trip-gain small{display:block;color:#c3cad6;line-height:1.5}.trip-lv{margin:0}

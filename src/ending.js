@@ -3,6 +3,7 @@ import { krNum } from './num.js';
 import { tierOf } from './rules.js';
 import { jobLine, yearsText } from './job.js';
 import { repWord } from './free.js';
+import { masters } from './hobby_level.js';
 
 export const WEALTH = [
   { key: '평범', label: '평범', from: -Infinity },
@@ -248,6 +249,7 @@ function epilogue(s, net, co, opts) {
   else if (s.free?.on) cards.push({ kind: '일', label: '작업실', text: `${s.free.field} 일을 하는 프리랜서입니다. 끝낸 일이 ${s.free.done}개입니다.` });
   if (past && past.to - past.from >= 24) cards.push({ kind: '일', label: past.name, text: `${past.name}에서 ${yearsText(past.to - past.from)}을 일했습니다.` });
   if (s.grad?.degrees?.length) cards.push({ kind: '일', label: '학위', text: `${s.grad.degrees.at(-1)} 학위를 받았고 논문 ${s.grad.papers}편이 실렸습니다.` });
+  for (const x of masters(s).slice(0, 3)) cards.push({ kind: '취미', label: x.name, text: x.done });
   const skip = new Set(['부모님', '미영', s.partner?.id]);
   const staffIds = new Set(co.staff.map((x) => (typeof x === 'object' ? x.id : x)));
   Object.entries(s.bonds ?? {})

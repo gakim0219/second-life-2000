@@ -1,5 +1,6 @@
 import { hasLaptop } from './devices.js';
 import * as ab from './abroad.js';
+import { fromClub } from './hobby_level.js';
 // 활동 세부 메뉴. 시기별 목록은 listActions(s), 실행은 doAction(s,id). 결과 문장에 상승량 숫자를 쓰지 않는다.
 import { gain, raise, stageOf, restOf, labelOf, isOpen, ACTIVITIES, PAY, jobPay, addStress, STATS, lockStat, tierOf, ageOf, growCapacity, stepsCrossed, effectText, statGains, workLabel } from './rules.js';
 export { effectText };
@@ -161,7 +162,7 @@ SCHOOL.push({ id: 'project_lab', group: '학교', label: '연구 과제', stress
 // ───────── 고등학교 동아리 연습 ─────────
 const CLUB_TEXT = { 밴드부: '합주실에서 같은 소절을 열 번 넘게 맞췄다. 마지막에는 박자가 딱 맞았다.', 방송부: '점심 방송 대본을 쓰고 녹음했다. 내 목소리가 스피커로 나오니 어색했다.', 농구부: '코트를 몇 바퀴 돌고 슛 연습을 했다. 손바닥이 얼얼했다.', 댄스부: '거울 앞에서 동작을 맞췄다. 땀이 바닥에 떨어졌다.', 만화부: '콘티를 짜고 펜 선을 다듬었다. 선배가 이번 컷은 좋다고 했다.', 과학반: '실험 순서를 바꿔 다시 해 봤다. 이번에는 예상한 값이 나왔다.', 연극부: '대본 리딩을 했다. 대사가 조금씩 입에 붙었다.', 봉사부: '복지관 어르신들 말벗이 되어 드렸다. 돌아올 때 사탕을 한 줌 받았다.' };
 SCHOOL.push({ id: 'club_hs', group: '학교', label: '동아리 연습', stress: -2, show: (s) => enrolled(s) && stageOf(s) === '고등' && !!s.club, req: noVac,
-  run: (s) => { const n = s.club.name, before = clubLevel(s); s.club.exp += 1; s.fame += 0.5; up(s, HS_CLUBS[n] ?? '매력', 1.4); const after = clubLevel(s); return `${CLUB_TEXT[n] ?? '동아리방에서 연습했다.'}${after > before ? (after === 3 ? ' 이제 동아리의 에이스다.' : ' 이제 동아리에서 한몫을 한다.') : ''}`; } });
+  run: (s) => { const n = s.club.name, before = clubLevel(s); s.club.exp += 1; fromClub(s, n); s.fame += 0.5; up(s, HS_CLUBS[n] ?? '매력', 1.4); const after = clubLevel(s); return `${CLUB_TEXT[n] ?? '동아리방에서 연습했다.'}${after > before ? (after === 3 ? ' 이제 동아리의 에이스다.' : ' 이제 동아리에서 한몫을 한다.') : ''}`; } });
 
 // ───────── 선거 ─────────
 export const ELECTIONS = {

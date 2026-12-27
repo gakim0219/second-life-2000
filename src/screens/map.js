@@ -445,6 +445,7 @@ function renderPlace(ctx, params = {}) {
         h('span', { className: 'tale-main' }, h('b', { text: t.title }), h('span', { className: 'small', text: t.first ? '지금 볼 수 있다' : '앞선 이야기 뒤에 이어진다' }))))) : null,
     id === 'shop' && shop.isOpen(s) ? shopDoor(ctx, s) : null,
     id === 'town' && (!inArmy(s) || onPass(s)) ? h('button', { className: 'btn sun', on: { click: () => ctx.go('trip') } }, '🧳 여행', h('span', { className: 'chip', text: s.trip ? '이어서 본다' : '누구와 어디로 갈까' })) : null,
+    id === 'town' && (!inArmy(s) || onPass(s)) ? h('button', { className: 'btn', on: { click: () => ctx.go('hobby') } }, '🎨 취미', h('span', { className: 'chip', text: '무엇을 해 볼까' })) : null,
     inSchool ? racePanel(s) : null,
     id === 'hill' ? hillPeople(ctx, s) : null,
     h('section', { className: 'stack' }, h('h2', { text: `${place.name}에서 할 일` }),

@@ -78,7 +78,7 @@ export function sceneFor(s, id, act) {
   return d && { ...d, title: say(d.title, id), text: say(d.text, id), choices: d.c.map((c) => say(c[0], id)) };
 }
 // 사이를 올리고 내린다. 직장 사람은 회사 안의 사이, 연인은 호감이다.
-function warm(s, id, n) {
+export function warm(s, id, n) {
   const k = teamKey(s, id), P = s.partner;
   if (P?.id === id) { if (P.married) P.사이 = clamp((P.사이 ?? 80) + n); else P.호감 = clamp(P.호감 + n); if (n > 0) P.마지막 = mon(s); return; }
   if (k) s.job.now.rel[k] = clamp(s.job.now.rel[k] + n * 1.2);
@@ -86,7 +86,7 @@ function warm(s, id, n) {
 }
 const FEEL = { good: ['{n:과/와} 한 뼘 더 가까워졌다.', '{n:이/가} 다음에 또 보자고 먼저 말했다.'], ok: ['{n:과/와} 편한 시간을 보냈다.', '헤어지고 나서 마음이 조금 가벼웠다.'], flat: ['{n:은/는} 별말이 없었다.'], bad: ['{n}의 표정이 굳었다.'] };
 // 선택: [글, 결과, 값(-1~2), { t: 잘 맞는 성격, x: 안 맞는 성격, rift: 다툼 까닭, st: 능력, cash }]
-function judge(id, c) { const T = temperOf(id), x = c[3] ?? {}; return Math.max(-1, Math.min(2, c[2] + (x.t?.includes(T) ? 1 : 0) - (x.x?.includes(T) ? 1 : 0))); }
+export function judge(id, c) { const T = temperOf(id), x = c[3] ?? {}; return Math.max(-1, Math.min(2, c[2] + (x.t?.includes(T) ? 1 : 0) - (x.x?.includes(T) ? 1 : 0))); }
 const KEYS = { '-1': 'bad', 0: 'flat', 1: 'ok', 2: 'good' };
 export function meet(s, id, act, sceneId, i) {
   const can = canMeet(s, id, act); if (!can.ok) return can;
@@ -218,8 +218,8 @@ export function startTrip(s, placeId, ids = []) {
 export function tripScene(s) {
   const t = s.trip; if (!t || t.step >= 3) return null; init(s);
   const p = placeOf(t.place), k = kindOf(s, t.ids), seen = s.meetSeen.trip ?? [];
-  const all = TRIPS.filter((d) => d.ph === PHASES[t.step] && d.g.includes(k) && !!d.home === !!p.home && timely(s, d) && (!d.at || d.at.includes(p.id)) && (!d.abroad || p.abroad) && (!d.many || t.ids.length > 1) && (d.y ?? 'a').includes(ageKey(s)));
-  const own = all.filter((d) => d.at && !seen.includes(d.id)), d = fresh(s, own.length ? own : all, seen, `trip${t.at}${t.step}`);
+  const all = TRIPS.filter((d) => d.ph === PHASES[t.step] && d.g.includes(k) && !!d.home === !!p.home && timely(s, d) && (!d.at || d.at.includes(p.id)) && (!d.abroad || p.abroad) && (!d.many || t.ids.length > 1) && (d.y ?? 'a').includes(ageKey(s)) && (!d.hob || (s.hobbies?.list?.[d.hob]?.lv ?? 0) >= 3));
+  const hob = all.filter((d) => d.hob && !seen.includes(d.id)), own = hob.length ? hob : all.filter((d) => d.at && !seen.includes(d.id)), d = fresh(s, own.length ? own : all, seen, `trip${t.at}${t.step}`);
   const pool = k === 'k' ? t.ids.filter((id) => KIN.includes(id)) : t.ids, who = pool.length ? pool[Math.floor(roll(s, `who${t.at}${t.step}`) * pool.length)] : null; // 가족 여행의 장면은 가족이 중심이다
   return d && { ...d, who, bg: d.bg ?? p.bg, title: say(d.title, who), text: say(d.text, who), choices: d.c.map((c) => say(c[0], who)) };
 }

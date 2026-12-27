@@ -1,0 +1,14 @@
+.hb-head{gap:10px;align-items:center}.hb-head h1{margin:0;font-size:1.2rem}
+.hb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.hb-card{display:grid;justify-items:center;gap:6px;padding:14px 6px;border-radius:16px;border:1px solid var(--line);background:#ffffff0a;color:inherit;min-width:0}.hb-card i{font-style:normal;font-size:1.9rem;line-height:1.1}.hb-card b{font-size:.98rem}.hb-card small{font-size:.76rem;opacity:.8}.hb-card.new i{opacity:.7}
+.hb-dots{display:inline-flex;gap:4px}.hb-dots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--sun)}.hb-dots i.on{background:var(--sun)}
+.hb-bg{position:relative;min-height:210px;border-radius:16px;background-size:cover;background-position:center 45%;display:flex;align-items:flex-end;justify-content:center;padding:14px}.hb-who{position:relative}.hb-who>i{position:absolute;right:-10px;bottom:-6px;font-style:normal;font-size:1.5rem}
+.hb-level{display:grid;gap:8px}.hb-bar{display:block;height:8px;border-radius:6px;background:#ffffff22;overflow:hidden}.hb-bar i{display:block;height:100%;border-radius:6px;background:var(--sun)}
+.hb-people{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}.hb-people::-webkit-scrollbar{display:none}
+.hb-face{flex:none;width:70px;display:grid;justify-items:center;gap:4px;padding:6px 2px;background:none;border:1px solid transparent;border-radius:14px;color:inherit}.hb-face[aria-pressed=true]{border-color:var(--sun);background:#e0b65a22}.hb-face small{font-size:.76rem;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hobby .hb-act,.hobby .hb-gear,.hobby .hb-club{display:flex;align-items:center;gap:10px;text-align:left}.hb-act em{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.8rem;border:1px solid var(--sun)}.hb-act.shut em{border-color:transparent}.hobby .btn .chip{margin:0 0 0 auto;text-align:right}
+.hb-text{font-size:1.02rem;line-height:1.7}.hb-up{border-color:var(--sun);text-align:center}.hb-up b{font-size:1.1rem}.hb-up p{margin:4px 0 0}.hb-prize{text-align:center}
+.hb-memo b,.hb-memo small{display:block}.hb-memo small{opacity:.75}.hb-memo p{margin:4px 0 0;font-size:.9rem}
+/* 인물 화면을 거치지 않고 열어도 얼굴이 제 모양으로 보이게 여기 둔다 */
+.hobby .face{position:relative;display:inline-grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid #6c6754;color:var(--gold)}
+.hobby .face b{font-size:1rem;font-weight:700}.hobby .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}.hobby .hb-who .face{width:84px;height:84px;border:2px solid #fff}

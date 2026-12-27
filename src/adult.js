@@ -31,6 +31,7 @@ import spendEvents from '../data/events_spend.js';
 import leisureEvents from '../data/events_leisure.js';
 import peopleEvents from '../data/events_people.js';
 import * as meets from './meets.js';
+import { monthly as hobbyMonth } from './hobbies.js';
 import * as romance from './romance.js';
 import * as shop from './shop.js';
 export { job, grad, free, laneOf, romance, shop, meets };
@@ -38,7 +39,7 @@ export { job, grad, free, laneOf, romance, shop, meets };
 const running = (list) => list.map((e) => (e.pool === '창업' ? { ...e, when: { ...e.when, biz: { ...e.when?.biz, retired: false } } } : e));
 export const ADULT_EVENTS = [...careerEvents, ...workEvents, ...workEvents2, ...lifeEvents, ...taesanEvents, ...sillaEvents, ...campusEvents, ...gradEvents, ...freeEvents, ...running(bizEvents), ...running(bizEvents2), ...bizEvents3, ...lifeEvents2, ...shopEvents, ...loveEvents, ...coupleEvents, ...spendEvents, ...leisureEvents, ...peopleEvents];
 // review.install() 뒤에 부른다. 월급이 이달 내역에 들어가려면 투자 모듈이 내역을 새로 연 다음이어야 한다.
-export function install() { job.install(); grad.install(); free.install(); army.install(); link(); romance.link(); shop.link(); meets.link(); onMonth(meets.monthly); onMonth(staffLeaves); onMonth(bossLoad); onMonth(shop.monthly); onMonth(pruneLove); }
+export function install() { job.install(); grad.install(); free.install(); army.install(); link(); romance.link(); shop.link(); meets.link(); onMonth(meets.monthly); onMonth(hobbyMonth); onMonth(staffLeaves); onMonth(bossLoad); onMonth(shop.monthly); onMonth(pruneLove); }
 
 // 회사를 이끄는 사람의 한 달 피로. 회사가 클수록 무겁고, 회장으로 물러나면 없다.
 export function bossLoad(s) { const l = [s.company, s.company2].filter((c) => c && !c.retired); if (l.length && !inArmy(s)) addStress(s, 13 + Math.max(...l.map((c) => c.stage)) * 2 + (l.some((c) => c.crisis) ? 6 : 0)); }

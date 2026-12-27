@@ -15,7 +15,7 @@ import youthEvents, { onReunion, setAdultCheck } from '../data/events_youth.js';
 import familyEvents from '../data/events_family.js'; import bondEvents from '../data/events_bonds.js';
 import * as adult from './adult.js'; import * as crush from './crush.js'; import * as disclose from './disclose.js'; import discloseEvents from '../data/events_disclose.js'; import { allowTextOnly } from './cast.js';
 import * as meets from './meets.js';
-const SCREENS = { trip: 'meet', crush: 'love', start: 'start', home: 'home', scene: 'scene', stat: 'stat', paper: 'paper', yearend: 'paper', ending: 'ending', invest: 'invest', asset: 'invest', account: 'invest', map: 'map', place: 'map', person: 'people', people: 'people', album: 'people', company: 'company', job: 'job', talk: 'job', love: 'love', family: 'love', settings: 'home', tax: 'tax', movehome: 'parents', shop: 'shop', messenger: 'messenger' };
+const SCREENS = { trip: 'meet', hobby: 'hobby', crush: 'love', start: 'start', home: 'home', scene: 'scene', stat: 'stat', paper: 'paper', yearend: 'paper', ending: 'ending', invest: 'invest', asset: 'invest', account: 'invest', map: 'map', place: 'map', person: 'people', people: 'people', album: 'people', company: 'company', job: 'job', talk: 'job', love: 'love', family: 'love', settings: 'home', tax: 'tax', movehome: 'parents', shop: 'shop', messenger: 'messenger' };
 for (const [n, f] of Object.entries(SCREENS)) ctx.register(n, () => import(`./screens/${f}.js`).then((m) => ({ css: `src/screens/${f}.css`, render: m.screens?.[n] ?? m.render })));
 // 화면을 그릴 때마다 분위기를 맞춘다. 같은 분위기면 음악은 끊기지 않는다.
 ctx.afterDraw = (c) => { updateChrome(c); sound.music(moodOf(c.cur?.name, c.s ? stageOf(c.s) : null)); };

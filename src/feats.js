@@ -21,6 +21,7 @@ export const FEATS = [
   ['marry', '결혼', (s) => !!s.partner?.married, { 매력: 5 }],
   ['ad_model', '광고 모델', (s) => !!s.flags.광고모델, { 매력: 10 }],
   ['tv', '방송 출연', (s) => !!s.flags.방송출연, { 매력: 10 }],
+  ['hobby', '취미 하나를 고수까지', (s) => Object.keys(s.flags).some((k) => k.startsWith('취미고수:')), { 매력: 5 }],
   ['listed', '회사 상장', (s) => !!s.company?.listed, { 인맥: 10 }],
   ['trillion', '순자산 1조', (s) => !!s.cardMarks?.includes('w1e12'), { 인맥: 10 }],
   ['investors', '비공개 투자자 모임', (s) => !!s.flags.투자자모임, { 인맥: 5 }],

@@ -94,6 +94,7 @@ export const eventById = (id) => { if (INDEXED !== DB) { INDEX = new Map(DB.map(
 export function sceneEvent(s, e) {
   let base = e.textOf ? { ...e, text: e.textOf(s) } : e;
   if (e.who || hasToken(base.text) || hasToken(base.title)) base = { ...base, title: fill(s, base.title), text: fill(s, base.text), who: roleId(s, e.who) };
+  if (e.whoOf) base = { ...base, who: e.whoOf(s) ?? undefined }; // 상대가 그때그때 달라지는 장면
   const t = base.tally ? tallyLine(s) : '';
   return t ? { ...base, text: `${t} ${base.text}` } : base;
 }

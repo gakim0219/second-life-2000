@@ -2,6 +2,7 @@
 // 본문 규칙: 금액·능력치 숫자·구간 숫자를 쓰지 않는다. 학생 연애 글은 손잡기까지만 쓴다.
 import * as crush from '../src/crush.js';
 import { bump } from '../src/bonds.js';
+import { CRUSH_ARCS, DAYS } from './crush_arcs.js';
 
 const E = (id, title, when, text, rest = {}) => ({ id, title, when, text, ...rest });
 const pick = (label, result, effect, when) => ({ label, result, ...(effect ? { effect } : {}), ...(when ? { when } : {}) });
@@ -19,6 +20,13 @@ const G = (id, title, when, textOf, choices) => E(id, title, when, '친구들과
 // ───────── 풋풋한 마음 장면(달마다 생길 수 있다) ─────────
 const ask = (kind) => ({ test: (s) => !!crush.pendingOf(s, kind) });
 const CR = (kind, title, choices) => E(`cr_${kind}`, title, ask(kind), '마음이 쓰이는 일이 생겼다.', { once: false, place: 'classroom', textOf: (s) => crush.sceneText(s, kind), choices: choices.map((label, i) => live(label, { run: (s) => crush.resolve(s, kind, i) })) });
+
+// 그 아이만의 이야기(data/crush_arcs.js)와 계절 장면(data/crush_days.js)
+const ARC_EVENTS = Object.entries(CRUSH_ARCS).flatMap(([id, list]) => list.map(([title, bg, text, choices], n) => E(`ca_${id}_${n + 1}`, title, { stage: '고등', test: (s) => { const d = crush.arcDue(s); return d?.id === id && d.n === n; } }, text,
+  { who: id, bg: [bg], choices: choices.map(([label], i) => live(label, { run: (s) => crush.arcPick(s, id, n, i) })) })));
+const DAY_EVENTS = DAYS.map(([year, month, title, bg, text, choices]) => E(`cd_${year}_${month}`, title, { year, month, stage: '고등', test: (s) => !!crush.dearOf(s) }, '마음이 쓰이는 아이와 있었던 일.', {
+  bg: [bg], whoOf: (s) => crush.dearOf(s), textOf: (s) => { const id = crush.dearOf(s); return id ? crush.spoken(id, text(crush.nameOf(id), crush.isFar(s, id))) : '마음이 쓰이는 아이가 있었는데, 오늘은 보이지 않는다.'; },
+  choices: choices.map(([label, result, v]) => live(label, { run: (s) => { const id = crush.dearOf(s); s.crush.last = id ? crush.spoken(id, result(crush.nameOf(id))) : '그날은 별일 없이 지나갔다.'; if (id) crush.feel(s, id, v); } })) }));
 
 // ───────── 다른 학교 사람과 엮이기 ─────────
 const metLine = (s, route, none) => {
@@ -190,6 +198,7 @@ export default [
   CR('부모님', '부모님이 알았다', ['솔직하게 말씀드린다', '그냥 친구라고 한다']),
   CR('수능', '수능 앞에서', ['수능 끝날 때까지 쉬기로 한다', '끝까지 같이 공부한다']),
   CR('이별', '이별', ['고마웠다고 말한다', '왜냐고 따진다']),
+  ...ARC_EVENTS, ...DAY_EVENTS,
   ...[2005, 2006, 2007].map((y) => FEST(y, '고등')), // 중학교 연애는 폐기(사용자 지시 2026-11-09)
   TRIP, INTRO(2005, 9), INTRO(2006, 6), INTRO(2007, 4),
   ...ROUTINE, ...FRIENDS, ...CLUB_EVENTS, ...PRANKS,

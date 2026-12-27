@@ -307,15 +307,31 @@ function teenMoment(ctx, id, name, title, text) {
   ctx.sheet((close) => h('div', { className: 'stack lv-sheet lv-moment' }, name ? teenAv(id, name, 'big lv-center') : null, h('h2', { text: title }), h('p', { text }),
     h('button', { type: 'button', className: 'btn main', text: '확인', on: { click: close } })));
 }
+// 데이트 중에 생긴 일: 고르면 같은 창에서 결과가 이어진다.
+function teenChoice(ctx, r, id, name, title) {
+  const s = ctx.s, m = r.moment; let done = false;
+  const settle = (i) => { if (done) return null; done = true; const a = crush.answer(s, i); ctx.save?.(); return a; };
+  ctx.sheet((close) => {
+    const box = h('div', { className: 'stack lv-sheet lv-moment' }), top = () => [teenAv(id, name, 'big lv-center'), h('h2', { text: title })];
+    box.append(...top(), h('p', { text: r.text }), h('p', { text: m.text }), ...m.choices.map((label, i) => h('button', { type: 'button', className: 'btn', text: label, on: { click: () => { const a = settle(i); if (!a) return; box.replaceChildren(...top(), h('p', { text: a.ok ? a.text : a.why }), h('button', { type: 'button', className: 'btn main', text: '확인', on: { click: close } })); box.closest('.sheet')?.scrollTo?.(0, 0); } } })));
+    return box;
+  }, { onClose: () => ctx.refresh() });
+}
 function crushRun(ctx, r, id, name, title) {
   if (!r.ok) { ctx.toast(r.why); return; }
   ctx.save?.();
+  if (r.moment) { teenChoice(ctx, r, id, name, title); return; }
   teenMoment(ctx, id, name, r.title ?? title, r.text);
   ctx.refresh();
 }
+// 그 아이의 이야기가 어디까지 열렸는지
+function arcLine(s, id) {
+  const a = crush.arcView(s, id); if (!a) return null;
+  return h('div', { className: 'lv-arc' }, h('b', { className: 'small', text: `그 아이의 이야기 ${a.n}/${a.total}` }), h('p', { className: 'small lv-dim', text: a.close ? `속마음을 아는 사이다. ${a.titles.join(', ')}` : [a.titles.join(', '), a.soon ? '곧 다음 이야기를 들려줄 것 같다.' : a.need ? '더 친해지면 다음 이야기를 들려줄 것 같다.' : ''].filter(Boolean).join('. ') }));
+}
 function crushCard(ctx, p, bare = false) {
   const s = ctx.s;
-  const acts = crush.actKeys(s).map((k) => ({ k, label: crush.actLabel(s, k), ...crush.canAct(s, p.id, k) })).filter((a) => !(a.k === 'gift' && /특별한 날/.test(a.why ?? '')));
+  const acts = crush.actKeys(s).map((k) => ({ k, label: crush.actLabel(s, k), ...crush.canAct(s, p.id, k) })).filter((a) => !(a.k === 'gift' && /특별한 날/.test(a.why ?? '')) && !/^(같은 학교일|다른 학교 아이일)/.test(a.why ?? ''));
   const cf = crush.canConfess(s, p.id);
   const info = p.info ?? {};
   return h('section', { className: 'panel stack lv-teen' },
@@ -325,6 +341,7 @@ function crushCard(ctx, p, bare = false) {
       h('h2', { text: p.이름 }), h('p', { className: 'small', text: info.소개?.includes(p.학교 ?? '') ? info.소개 : [p.학교, info.소개 ?? p.길].filter(Boolean).join(' · ') }))),
     info.성격 ? h('p', { className: 'small', text: info.성격 }) : null,
     info.말버릇 ? h('p', { className: 'lv-quote', text: `"${info.말버릇}"` }) : null,
+    arcLine(s, p.id),
     h('div', { className: 'grid2 lv-dates' }, acts.map((a) => h('button', { type: 'button', className: 'btn lv-date', disabled: !a.ok, on: { click: () => crushRun(ctx, crush.act(s, p.id, a.k), p.id, p.이름, a.label) } },
       h('b', { text: a.label }), h('span', { className: 'chip num', text: a.ok ? (a.cost ? `${won(a.cost)} · 1칸` : '1칸') : '' }), a.ok ? null : lock(a.why)))),
     h('button', { type: 'button', className: `btn ${cf.ok ? 'main' : ''}`, disabled: !cf.ok, on: { click: () => confirmSheet(ctx, `${p.이름}에게 고백한다`, cf.good ? '특별한 날이라 용기가 난다. 거절당하면 한동안 어색해진다.' : '거절당하면 한동안 어색해진다. 축제나 기념일에는 조금 더 용기가 난다.', '고백한다', () => crushRun(ctx, crush.confess(s, p.id), p.id, p.이름, '고백')) } },
@@ -346,12 +363,13 @@ function teenPartner(ctx, P) {
     h('div', { className: 'row' }, teenAv(P.id, P.이름, 'big'), h('div', { className: 'lv-grow' },
       h('div', { className: 'row lv-chips' }, h('span', { className: 'lv-tag', text: '사귀는 사이' }), P.hand ? h('span', { className: 'lv-tag first', text: '손을 잡은 사이' }) : null),
       h('h2', { text: P.이름 }), h('p', { className: 'small', text: [P.학교, P.months ? `사귄 지 ${P.months}달` : '오늘부터'].filter(Boolean).join(' · ') }), h('p', { className: 'small', text: P.mood }))),
+    arcLine(s, P.id),
     P.far ? h('p', { className: 'small lv-dim', text: '학교가 달라서 주말에만 볼 수 있다. 자주 연락하지 않으면 금방 멀어진다.' }) : null,
     P.pause ? h('p', { className: 'small lv-dim', text: '수능이 끝날 때까지 잠깐 쉬기로 했다.' }) : null,
     h('h3', { text: '데이트' }),
     h('div', { className: 'grid2 lv-dates' }, opts.map((o) => h('button', { type: 'button', className: 'btn lv-date', disabled: !o.ok, on: { click: () => crushRun(ctx, crush.date(s, o.key), P.id, P.이름, o.label) } },
       h('b', { text: o.label }), h('span', { className: 'chip num', text: `${o.cost ? won(o.cost) : '돈 안 듦'} · 1칸` }), o.ok ? null : lock(o.why)))),
-    h('div', { className: 'grid2 lv-dates' }, ['talk', 'gift'].map((k) => ({ k, label: crush.actLabel(s, k), ...crush.canAct(s, P.id, k) })).filter((a) => !(a.k === 'gift' && /특별한 날/.test(a.why ?? ''))).map((a) => h('button', { type: 'button', className: 'btn lv-date', disabled: !a.ok, on: { click: () => crushRun(ctx, crush.act(s, P.id, a.k), P.id, P.이름, a.label) } }, h('b', { text: a.label }), a.ok ? h('span', { className: 'chip', text: '1칸' }) : lock(a.why)))));
+    h('div', { className: 'grid2 lv-dates' }, ['talk', ...(P.far ? ['stop', 'letter'] : []), 'gift'].map((k) => ({ k, label: crush.actLabel(s, k), ...crush.canAct(s, P.id, k) })).filter((a) => !(a.k === 'gift' && /특별한 날/.test(a.why ?? ''))).map((a) => h('button', { type: 'button', className: 'btn lv-date', disabled: !a.ok, on: { click: () => crushRun(ctx, crush.act(s, P.id, a.k), P.id, P.이름, a.label) } }, h('b', { text: a.label }), a.ok ? h('span', { className: 'chip', text: '1칸' }) : lock(a.why)))));
 }
 function crushScreen(ctx) {
   const s = ctx.s; crush.init(s);

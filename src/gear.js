@@ -201,7 +201,7 @@ export function enhance(s, uid) {
   const main = STAT_KEYS.filter((k) => keep.eff[k]).sort((a, b) => keep.eff[b] - keep.eff[a])[0];
   keep.plus = (keep.plus ?? 0) + 1; keep.eff[main] += PLUS_STEP[keep.tier]; const final = keep.plus === PLUS_MAX; if (final) { keep.cid = id; keep.name = FINAL_NAMES[id] ?? keep.name; }
   removeItem(s, spare.uid); if (worn) g.worn[keep.slot] = keep.uid; applyGear(s);
-  const text = final ? `${was}이(가) 새 이름을 얻었습니다. ${keep.name}!` : `${labelOf(keep)}이(가) 되었습니다.`; s.log.push(text);
+  const text = final ? `${was}이(가) 새 이름을 얻었습니다. ${keep.name}!` : `강화했습니다. 이제 ${labelOf(keep)}입니다.`; s.log.push(text);
   return { ok: true, final, item: { ...keep, label: labelOf(keep), text: effText(keep.eff) }, text };
 }
 export function enhanceAll(s) {

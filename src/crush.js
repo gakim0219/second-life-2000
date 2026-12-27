@@ -7,6 +7,7 @@
 import { stageOf, tierOf, STRESS_MAX, raise } from './rules.js';
 import { enrolled, isVacation } from './school.js';
 import { TEENS } from '../data/teens.js';
+import { ANY_MOMENTS, CRUSH_ARCS, DATE_MORE, FITS, MOMENTS, POLITE, POLITE_IDS, REACT, TYPE } from '../data/crush_arcs.js';
 
 const ym = (s) => s.year * 12 + (s.month - 1);
 const yyyymm = (s) => s.year * 100 + s.month;
@@ -97,7 +98,7 @@ export function init(s) {
   C.people ??= {}; C.history ??= {}; C.cool ??= {}; C.pending ??= []; C.touched ??= {}; C.gifted ??= {}; C.diary ??= {};
   if (C.partner === undefined) C.partner = null;
   if (C.first === undefined) C.first = null;
-  C.monthDates ??= 0;
+  C.monthDates ??= 0; C.arcs ??= {}; C.close ??= {}; C.did ??= {}; C.moments ??= [];
   // 만난 아이는 사람들 탭에도 보인다(사용자 지시 2026-11-16). 예전 저장도 여기서 맞춘다.
   for (const id of Object.keys(C.people)) known(s, id);
   if (C.partner?.id) known(s, C.partner.id);
@@ -179,6 +180,10 @@ export const ACTS = {
     text: (n, s, id) => vary(s, id, summerOf(s)
       ? [`여름 방학 특강에 ${n}과(와) 같이 등록했다. 에어컨 바람이 센 자리를 ${n}이(가) 맡아 두었다.`, `특강이 끝나고 ${n}과(와) 학원 앞 편의점에서 아이스크림을 하나씩 사 먹었다. 매미 소리가 시끄러웠다.`]
       : [`겨울 방학 특강 교실에서 ${n}과(와) 나란히 앉았다. 난로 옆자리라 졸음이 쏟아졌다. ${n}이(가) 볼펜으로 내 팔을 콕 찔렀다.`, `특강이 끝나니 밖이 벌써 깜깜했다. ${n}과(와) 붕어빵 한 봉지를 나눠 들고 정류장까지 걸었다.`]) },
+  stop: { label: '정류장까지 마중 가기', gain: 7, stress: -2, min: 20, need: (s, id) => (sameSchool(s, id) ? '다른 학교 아이일 때만 할 수 있습니다.' : null),
+    text: (n, s, id) => vary(s, id, [`${n}이(가) 내리는 정류장에서 기다렸다. 버스가 여섯 대 지나갔다. 일곱 번째 버스에서 ${n}이(가) 창문을 두드렸다.`, `우연히 만난 척하려고 정류장 뒤에 서 있었다. ${n}이(가) 내리자마자 말했다. "버스에서 다 보였어."`, `${n}과(와) 두 학교 사이 정류장에서 만났다. 헤어질 때 서로 버스를 먼저 타라고 하다가 둘 다 놓쳤다.`]) },
+  letter: { label: '편지 부치기', gain: 6, cost: 1000, min: 20, need: (s, id) => (sameSchool(s, id) ? '다른 학교 아이일 때만 할 수 있습니다.' : null),
+    text: (n, s, id) => vary(s, id, [`${n}에게 편지를 부쳤다. 우체통에 넣고 나서야 우표를 거꾸로 붙인 게 생각났다. 사흘 뒤 온 답장의 우표도 거꾸로였다.`, `편지지를 다섯 장 버리고 여섯 장째에 다 썼다. ${n}의 답장에는 버린 다섯 장도 궁금하다고 적혀 있었다.`, `${n}의 학교 주소로 편지를 보냈다. 반 아이들이 다 돌려 봤다고 했다. 봉투에 비밀이라고 쓴 게 잘못이었다.`]) },
   study: { label: '도서관에서 같이 공부하기', gain: 5, min: 20, study: 3,
     text: (n, s, id) => vary(s, id, inClass(s)
       ? [`도서관 맞은편 자리에 ${n}이(가) 앉았다. 모르는 문제를 물어보는 척 몇 번 말을 걸었다. 공부도 조금은 했다.`, `시험 기간이라 도서관이 꽉 찼다. ${n}이(가) 옆자리 가방을 치워 자리를 내주었다.`]
@@ -254,7 +259,7 @@ export function canConfess(s, id) {
 }
 export function confessChance(s, id) {
   const e = s.crush.people[id];
-  const p = 0.3 + (e.마음 - 60) / 80 + 0.06 * tier(s, infoOf(id).타입) + 0.04 * tier(s, '매력') + (SPECIAL_MONTH(s) ? 0.12 : 0);
+  const p = 0.3 + (e.마음 - 60) / 80 + 0.06 * tier(s, infoOf(id).타입) + 0.04 * tier(s, '매력') + (SPECIAL_MONTH(s) ? 0.12 : 0) + (s.crush.close?.[id] ? 0.12 : 0);
   return Math.max(0.1, Math.min(0.92, p));
 }
 const sceneOf = (id, key, n) => infoOf(id)?.장면?.[key] ?? DEFAULT_SCENE[key](n);
@@ -337,14 +342,60 @@ export function date(s, key) {
   s.stress = Math.max(0, s.stress - 5);
   raise(s, '매력', 0.6);
   if (extra.study && enrolled(s)) s.study = Math.min(100, s.study + extra.study);
-  let text = row[4](n, s);
+  const seen = C.did[key] ?? 0; C.did[key] = seen + 1;
+  let text = seen % 3 ? spoken(P.id, DATE_MORE[key][(seen % 3) - 1](n)) : row[4](n, s);
   let hand = false;
   if (!P.hand && ym(s) - P.since >= 2 && P.사이 >= 55) { P.hand = true; hand = true; text += ` ${HAND_TEXT(n)}`; }
   else if (P.hand && chance(s, `hand${key}`) < 0.35) text += ' 헤어지기 전까지 손을 잡고 걸었다.';
   if (C.monthDates >= 3 && enrolled(s)) { s.study = Math.max(0, s.study - 4); text += ' 요즘 공부가 조금 밀렸다.'; }
   say(s, text);
-  return { ok: true, text, hand, title: hand ? '처음 잡은 손' : null };
+  return { ok: true, text, hand, title: hand ? '처음 잡은 손' : null, moment: hand ? null : momentOf(s, key, P.id) };
 }
+
+// 데이트 중에 생기는 일. 최근에 본 것은 피해서 고르고, 상대의 성격에 맞는 선택일수록 사이가 가까워진다.
+export const spoken = (id, t) => (POLITE_IDS.includes(id) ? t.replace(/"([^"]+)"/g, (all, q) => (POLITE[q] ? `"${POLITE[q]}"` : all)) : t);
+const momentAt = (k) => (k.startsWith('any') ? ANY_MOMENTS[+k.slice(3)] : MOMENTS[k]);
+function momentOf(s, key, id) {
+  const C = s.crush, keys = [key, ...ANY_MOMENTS.map((_, i) => `any${i}`)].filter((k) => momentAt(k) && !C.moments.includes(k));
+  const own = keys[0] === key && chance(s, `own${key}${s.used}`) < 0.6, k = own ? key : pickOne(s, `moment${yyyymm(s)}${s.used}`, keys); if (!k) return null;
+  C.moments = [...C.moments, k].slice(-5); const [text, choices] = momentAt(k); C.moment = { k, id };
+  return { key: k, text: spoken(id, text(nameOf(id))), choices: choices.map(([label]) => label) };
+}
+export function answer(s, i) {
+  init(s); const C = s.crush, m = C.moment, c = m && momentAt(m.k)?.[1][i]; if (!c) return LOCK('지금은 할 수 없습니다.'); C.moment = null;
+  const n = nameOf(m.id), type = TYPE[m.id] ?? '다정', fit = FITS[type].indexOf(c[1]), P = C.partner?.id === m.id ? C.partner : null, line = pickOne(s, `react${m.k}${i}${yyyymm(s)}${s.used}`, REACT[type][fit < 0 ? 'meh' : 'good']);
+  if (P) P.사이 = Math.min(100, P.사이 + (fit < 0 ? 0 : [6, 4][fit])); if (fit >= 0) s.stress = Math.max(0, s.stress - 1);
+  const text = spoken(m.id, `${c[2]} ${line(n)}`); say(s, text); return { ok: true, fit: fit >= 0, text };
+}
+
+// ---------- 그 아이의 이야기와 계절 장면 ----------
+const ARC_AT = { 3: [24, 44, 62], 2: [30, 55] };
+export function feel(s, id, v) {
+  init(s); const C = s.crush, e = C.people[id], P = C.partner?.id === id ? C.partner : null; if (!e && !P) return;
+  if (e) { const before = stepOf(e.마음); e.마음 = Math.max(0, Math.min(100, e.마음 + v)); const after = stepOf(e.마음); if (RANK[after] > RANK[before]) remember(s, id, after); }
+  if (P) P.사이 = Math.max(0, Math.min(100, P.사이 + v)); C.touched[id] = yyyymm(s);
+}
+// 지금 마음이 쓰이는 아이. 사귀는 사람이 먼저다.
+export function dearOf(s) {
+  init(s); if (!isTeenStage(s)) return null; const C = s.crush; const here = (id) => inWindow(s, id, homeSchool(s, id)); if (C.partner) return C.partner.pause || !here(C.partner.id) ? null : C.partner.id;
+  return Object.entries(C.people).filter(([id, e]) => e.마음 >= 20 && here(id) && C.touched[id] && ym(s) - (Math.floor(C.touched[id] / 100) * 12 + (C.touched[id] % 100) - 1) <= 3).sort((a, b) => b[1].마음 - a[1].마음 || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
+}
+export const isFar = (s, id) => !sameSchool(s, id);
+// 이번 달에 열리는 개인 이야기. 한 달에 한 편.
+export function arcDue(s) {
+  init(s); const C = s.crush; if (!isTeenStage(s) || C.arcAt === yyyymm(s)) return null; const P = C.partner;
+  for (const id of [P?.id, ...Object.entries(C.people).sort((a, b) => b[1].마음 - a[1].마음 || (a[0] < b[0] ? -1 : 1)).map(([k]) => k)]) {
+    const list = id && CRUSH_ARCS[id]; if (!list || (P && (P.id !== id || P.pause))) continue; const n = C.arcs[id] ?? 0; if (n >= list.length) continue;
+    if (P || C.people[id].마음 >= ARC_AT[list.length][n]) return { id, n };
+  }
+  return null;
+}
+export function arcPick(s, id, n, i) {
+  init(s); const C = s.crush, list = CRUSH_ARCS[id], [, result, v] = list[n][3][i]; C.arcs[id] = Math.max(C.arcs[id] ?? 0, n + 1); C.arcAt = yyyymm(s);
+  if (n === list.length - 1 && v >= 9) C.close[id] = true; feel(s, id, v); C.last = result; say(s, result); return result;
+}
+// 사람 화면에 보이는 그 아이 이야기의 진행. 알게 된 이야기의 제목만 보인다.
+export function arcView(s, id) { init(s); const list = CRUSH_ARCS[id]; if (!list) return null; const n = s.crush.arcs[id] ?? 0; return { n, total: list.length, titles: list.slice(0, n).map((e) => e[0]), close: !!s.crush.close[id], soon: n < list.length && (s.crush.partner?.id === id || (s.crush.people[id]?.마음 ?? 0) >= ARC_AT[list.length][n]), need: n < list.length ? stepOf(ARC_AT[list.length][n]) : null }; }
 
 // ---------- 헤어짐 ----------
 export function breakUp(s, how = '좋게', text) {
@@ -477,7 +528,7 @@ export function panel(s) {
 export function adultBonus(s, id) {
   const h = s.crush?.history?.[id];
   if (!h) return 0;
-  if (h.best === '사귐') return h.end === '나쁘게' ? -10 : 25;
+  if (h.best === '사귐') return (h.end === '나쁘게' ? -10 : 25) + (s.crush.close?.[id] ? 5 : 0);
   return { 썸: 12, '친한 사이': 6, '신경 쓰이는 애': 3 }[h.best] ?? 0;
 }
 export const SCENES = SCENE_KINDS;

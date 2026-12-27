@@ -1,5 +1,5 @@
 /* 연락 창. 앱마다 색과 모양만 바꾼다(로고·상표 그림 없음). 앱 색은 --mz-* 토큰으로 둔다. */
-.nav-back{min-height:44px;min-width:44px;padding:0 13px;border-radius:22px;color:var(--gold);font-size:13px;font-weight:700;text-align:left;background:#202837;border:1px solid #4d4736;justify-self:start;width:fit-content}
+.nav-back{min-height:44px;min-width:44px;padding:0 13px;border-radius:22px;color:var(--gold);font-size:13px;font-weight:700;text-align:left;background:var(--panel);border:1px solid var(--line);justify-self:start;width:fit-content}
 .face{position:relative;display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#55617a,#2b3346);border:1px solid var(--line2)}
 .face b{font-size:.8rem;font-weight:700}.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
 .face.lg{width:44px;height:44px}.face.lg b{font-size:1rem}

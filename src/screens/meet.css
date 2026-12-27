@@ -6,15 +6,15 @@
 .trip-land{overflow-x:auto;overflow-y:hidden;border-radius:16px;border:1px solid var(--line);scrollbar-width:none}.trip-land::-webkit-scrollbar{display:none}
 .trip-map{position:relative;background-size:100% 100%}.trip-map.world{width:740px;aspect-ratio:16/9}.trip-map.korea{width:100%;max-width:440px;margin:0 auto;aspect-ratio:4/5}
 .trip-pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;background:none;border:0;color:#fff;display:grid;place-items:center}
-.trip-pin i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.95rem;line-height:1;background:#0d1420e6;border:1.5px solid #fff}
-.trip-pin b{position:absolute;white-space:nowrap;font-size:.76rem;font-weight:700;padding:2px 7px;border-radius:9px;background:#0d1420d9;pointer-events:none}
+.trip-pin i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.95rem;line-height:1;background:#1c1a2480;border:1.5px solid #fff}
+.trip-pin b{position:absolute;white-space:nowrap;font-size:.76rem;font-weight:700;padding:2px 7px;border-radius:9px;background:#1c1a2480;pointer-events:none}
 .trip-pin.bottom b{top:37px;left:50%;transform:translateX(-50%)}.trip-pin.top b{bottom:37px;left:50%;transform:translateX(-50%)}.trip-pin.right b{left:38px}.trip-pin.left b{right:38px}
-.trip-pin.off i{filter:grayscale(1);opacity:.75}.trip-pin.off b{color:#c3cad6}.trip-pin.on{z-index:2}.trip-pin.on i{border-color:var(--sun);box-shadow:0 0 0 4px #e0b65a66}.trip-pin.on b{background:var(--sun);color:#1a1405}.trip-pin.here i{border-color:var(--sun)}
+.trip-pin.off i{filter:grayscale(1);opacity:.75}.trip-pin.off b{color:var(--on2)}.trip-pin.on{z-index:2}.trip-pin.on i{border-color:var(--sun);box-shadow:0 0 0 4px #e0b65a66}.trip-pin.on b{background:var(--sun);color:#1a1405}.trip-pin.here i{border-color:var(--sun)}
 .trip-view{height:150px;border-radius:12px;background-size:cover;background-position:center 40%}.trip-go h3{margin:0}
 .trip-text{font-size:1.02rem;line-height:1.7}.trip .meet-bg{min-height:300px}
 .trip-memo{display:flex;gap:12px;align-items:center;padding:10px}.trip-memo>i{flex:none;width:64px;height:78px;border-radius:12px;background-size:cover;background-position:center}.trip-memo>div{min-width:0}.trip-memo b,.trip-memo small{display:block}.trip-memo small{opacity:.75}.trip-memo p{margin:4px 0 0;font-size:.88rem}
 
-.trip-gains{display:grid;gap:8px}.trip-gains h4{margin:0;font-size:.86rem;color:var(--sun)}.trip-gain{display:flex;gap:10px;align-items:flex-start}.trip-gain>i{flex:none;width:28px;text-align:center;font-style:normal;font-size:1.15rem}.trip-gain b{display:block;font-size:.95rem}.trip-gain small{display:block;color:#c3cad6;line-height:1.5}.trip-lv{margin:0}
+.trip-gains{display:grid;gap:8px}.trip-gains h4{margin:0;font-size:.86rem;color:var(--sun)}.trip-gain{display:flex;gap:10px;align-items:flex-start}.trip-gain>i{flex:none;width:28px;text-align:center;font-style:normal;font-size:1.15rem}.trip-gain b{display:block;font-size:.95rem}.trip-gain small{display:block;color:var(--on2);line-height:1.5}.trip-lv{margin:0}
 .trip-pin.been i{background:var(--sun);border-color:#fff3d0;color:#1a1406}
 .pass-btn{display:flex;justify-content:space-between;align-items:center;gap:10px}.pass-btn>b{flex:1;text-align:left}.pass-btn>.chip{flex:none;width:auto;margin:0}
 .stamps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:14px;background:#f3ead6}
@@ -22,7 +22,7 @@
 .stamp i{font-style:normal;font-size:1.4rem;line-height:1.2;min-height:1.2em}.stamp b{font-size:.82rem}.stamp small{font-size:.72rem}
 .stamp.got{--ink:#a2342b;border:2.5px double var(--ink);border-radius:50%/42%;color:var(--ink);transform:rotate(var(--tilt,0deg))}.stamp.c1{--ink:#23508a}.stamp.c2{--ink:#1f6b4a}.stamp.c3{--ink:#6b3a86}
 .stamp[aria-pressed=true]{outline:3px solid #c98a1b;outline-offset:2px}
-.stamp-memo{display:grid;gap:4px}.stamp-memo p{margin:0}.stamp-memo small{color:#c3cad6}
+.stamp-memo{display:grid;gap:4px}.stamp-memo p{margin:0}.stamp-memo small{color:var(--on2)}
 .stamp-slam{display:grid;place-items:center;padding:12px;border-radius:14px;background:#f3ead6}.stamp-slam .stamp{width:120px;animation:stamp-slam .45s .25s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes stamp-slam{from{opacity:0;transform:rotate(var(--tilt,0deg)) scale(2.4)}to{opacity:1;transform:rotate(var(--tilt,0deg)) scale(1)}}
 @media (prefers-reduced-motion:reduce){.stamp-slam .stamp{animation:none}}

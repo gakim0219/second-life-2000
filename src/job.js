@@ -4,7 +4,7 @@ import { inArmy, holidaysOf } from './school.js';
 import { onMonth as coreOnMonth } from './core.js';
 import { addActions } from './activities.js';
 import * as invest from './invest.js';
-import { hires, hireById, gradeAt } from './company.js';
+import { hires, hireById, gradeAt, canHireIn } from './company.js';
 import { dropStories } from './pace.js';
 import { personOf as dateOf } from './love.js';
 import { COMPANIES, companyById, DEPTS } from '../data/companies.js';
@@ -234,7 +234,7 @@ export const AGE = { boss: [4, 24], prof: [12, 40], senior: [1, 8], peer: [-4, 6
 export function pickPerson(s, dept, grades, tag, skip, age = null) {
   const d = DEPTS[dept], fields = [dept, ...(d?.alt ?? [])], y = Math.max(HIRE_FROM, s.year);
   const staff = new Set([s.company, s.company2].filter(Boolean).flatMap((c) => c.staff.map((m) => m.id)));
-  const all = hires().filter((h) => !skip.has(h.id) && !staff.has(h.id) && h.id !== s.partner?.id && !dateOf(h.id) && y >= h.채용_가능기간[0] && y <= h.채용_가능기간[1]);
+  const all = hires().filter((h) => !skip.has(h.id) && !staff.has(h.id) && h.id !== s.partner?.id && !dateOf(h.id) && canHireIn(h, y));
   const near = age ? all.filter((h) => { const d = s.birthYear - h.출생연도; return d >= age[0] && d <= age[1]; }) : all;
   const fit = [(h) => fields.includes(h.직군) && grades.includes(gradeAt(h, y).등급), (h) => fields.includes(h.직군), (h) => grades.includes(gradeAt(h, y).등급), () => true];
   for (const [from, f] of [...fit.map((f) => [near, f]), ...fit.map((f) => [all, f])]) {

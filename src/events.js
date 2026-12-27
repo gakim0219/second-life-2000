@@ -80,7 +80,7 @@ export function choicesOf(s, e) {
 // 맞는 능력의 구간이 높을수록 잘 되지만 언제나 되지는 않는다.
 const ODDS = [0.4, 0.52, 0.64, 0.74, 0.8, 0.85, 0.9];
 export const oddsOf = (s, c) => Math.min(0.95, Math.max(0.1, ODDS[tierOf(s.stats[c.odds.st]) - 1] + (c.odds.plus ?? 0)));
-const oddsWord = (p) => (p >= 0.75 ? '잘 될 것 같다' : p >= 0.55 ? '해 볼 만하다' : '어려워 보인다');
+export const oddsWord = (p) => (p >= 0.75 ? '잘 될 것 같다' : p >= 0.55 ? '해 볼 만하다' : '어려워 보인다');
 export function eventsFor(s) {
   // pool은 pace.js가 골라 주고, manual은 모듈이 직접 큐에 넣는다.
   return DB.filter((e) => !e.pool && !e.manual && !(e.once !== false && s.seen.includes(e.id)) && meets(s, e.when) && eventCastOK(e, stageOf(s)));

@@ -23,7 +23,7 @@ function loadScene(ctx, params) {
     return { title: e.title, who: e.who, text: e.text, bg: e.bg, cast: e.cast, kin: e.kin, noKin: e.noKin, place: storyPlaceOf(s, e), canDefer: true, beats: beatsOf(e), choices: list, had: !!e.choices?.length, pick: (i) => { const r = choose(s, e.id, i); return r.ok ? { ok: true, text: r.result, fx: effectText(r.effects) } : r; } };
   }
   const sc = love.pendingScenes(s).find((x) => x.id === params.love); if (!sc) return null;
-  const list = (sc.choices ?? []).map((c, i) => ({ i, label: c.label, ok: c.ok !== false, why: c.why, cost: c.cost, tone: sc.kind === '연애' ? 'rose' : '' }));
+  const list = (sc.choices ?? []).map((c, i) => ({ i, label: c.label, ok: c.ok !== false, why: c.why, cost: c.cost, st: c.st, odds: c.odds, tone: sc.kind === '연애' ? 'rose' : '' }));
   return { title: sc.title, who: sc.who, bg: sc.bg, look: sc.look ?? null, text: sc.text, beats: beatsOf(sc), choices: list, had: list.length > 0, needName: sc.needName, pick: (i, name) => {
     if (sc.needName != null && name) return love.nameChild(s, sc.needName, name); // 이름을 지으면 장면이 그대로 끝난다
     return love.chooseScene(s, sc.id, i);

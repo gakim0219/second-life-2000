@@ -17,7 +17,7 @@ import { headlineCard } from '../paper.js';
 import { contestState } from '../contest.js';
 import { serialize, deserialize } from '../state.js';
 import * as sound from '../sound.js';
-import { backdrop, mePic, resumeFlow, goSafe, isDeferred, deferScenes, openCashier, openKaraoke, nextBar, armyRoom } from './common.js';
+import { mePic, resumeFlow, goSafe, isDeferred, deferScenes, openCashier, openKaraoke, nextBar } from './common.js';
 import { icon } from './icons.js';
 import { coach as coachMarks } from './motion.js';
 import { todoPanel, todoRows, workScreen } from './map.js';
@@ -122,7 +122,6 @@ function home(ctx) {
   const left = `${Math.floor(b.monthsLeft / 12) ? `${Math.floor(b.monthsLeft / 12)}년 ` : ''}${b.monthsLeft % 12 ? `${b.monthsLeft % 12}개월` : ''}` || '이번 달까지';
   const el = h('div', { className: 'home' },
     h('section', { className: 'h-hero' },
-      backdrop(s, inArmy(s) && !onPass(s) ? [...armyRoom(s), 'army'] : 'home'), h('span', { className: 'h-shade', 'aria-hidden': 'true' }),
       h('div', { className: 'h-who' }, h('button', { className: 'h-face', 'aria-label': '내 사진 크게 보기', on: { click: () => zoomMe(s) } }, mePic(s)),
         h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${inArmy(s) ? armyView(s).rank : nextSchool(s)?.text ?? stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
       h('button', { className: `h-money${flash.has('cash') ? ' flash' : ''}${Math.max(Math.abs(s.cash), p.assets, Math.abs(p.netWorth)) >= 1e12 ? ' long' : ''}`, 'aria-label': '자산 보기', on: { click: () => { ctx.stack.length = 0; goSafe(ctx, 'invest'); } } },

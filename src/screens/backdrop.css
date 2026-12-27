@@ -1,5 +1,5 @@
 /* 장면·일상의 배경. 그림이 있으면 그림과 계절빛만, 없으면 토큰을 섞은 하늘이 보인다. */
-.backdrop{position:absolute;inset:0;overflow:hidden;background-size:cover;background-position:center;background-color:#1c2432}
+.backdrop{position:absolute;inset:0;overflow:hidden;background-size:cover;background-position:center;background-color:var(--panel)}
 .backdrop.has-art::after{content:'';position:absolute;inset:0;pointer-events:none;background:var(--tint,transparent)}
 .backdrop i{position:absolute;display:block}
 .season-겨울{--sky1:#2a3346;--sky2:#3d4d6c;--sky3:#1c2432;--orb:#d7e2f2;--grd:#b8c7e640;--tint:#b8c7e612}

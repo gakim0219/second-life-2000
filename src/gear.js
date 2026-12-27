@@ -1,9 +1,10 @@
 // 명품 착용과 카드(사용자 지시 2026-11-08).
 // 착용 6칸: 옷·신발·가방·시계·장신구·안경. 칸마다 하나씩 입고, 입은 것만 효과를 낸다.
-// 가게 명품은 매력·인맥만 올리고 중고로 팔 수 있다. 카드 아이템은 네 능력치와 특수 효과가 있고, 팔 수 없지만 버릴 수 있다.
+// 가게 명품은 매력·인맥만 올리고 중고로 팔 수 있다. 카드 아이템은 네 능력치와 특수 효과가 있고, 팔 수 없지만 합쳐서 강화하거나 조각으로 바꿀 수 있다.
 // 카드: 매달 노멀 카드를 받는다(매력·인맥 구간이 높으면 더). 업적을 이루면 더 받는다.
 // 카드를 까면 그 등급의 아이템이 하나 나온다(같은 것이 또 나올 수 있다, 다시 뽑기 없음). 같은 등급 10장은 다음 등급 1장으로 바꾼다.
 // 효과는 s.stats에 직접 더하고 s.gear.applied에 적어 둔다. 원래 능력치 = s.stats - applied.
+import { FINAL_NAMES, MENDER, MENDER_LUCK } from '../data/gear_names.js';
 import { tierOf, stageOf, STAT_MAX } from './rules.js';
 import { netWorth } from './invest.js';
 import { ownBonus } from './devices.js';
@@ -15,6 +16,8 @@ export const SLOT_ICON = { 옷: '🧥', 신발: '👞', 가방: '👜', 시계: 
 export const TIERS = ['노멀', '유니크', '전설', '레전드'];
 export const TIER_ICON = { 노멀: '⬜', 유니크: '🟦', 전설: '🟪', 레전드: '🟨' };
 export const UPGRADE_N = 10;
+// 강화: 같은 물건을 합치면 가장 높은 능력치가 등급만큼 오른다. 조각: 물건을 맡기면 그 등급 조각이 되고, 모으면 윗등급 카드(레전드는 새 레전드 카드)가 된다.
+export const PLUS_MAX = 3, PLUS_STEP = { 노멀: 1, 유니크: 2, 전설: 3, 레전드: 4 }, SHARD_N = { 노멀: 12, 유니크: 12, 전설: 12, 레전드: 3 }, LUCK = 0.15;
 const SHOP_CAP = 30, TOTAL_CAP = 80; // 착용 효과 합 상한. 능력치 상한 300(rules.STAT_MAX)
 
 // ---------- 가게 명품 [연도, 이름, 값(만원)]. 값은 출시 무렵 국내 대략값 ----------
@@ -99,6 +102,7 @@ export function gearOf(s) {
   s.gear ??= { items: [], worn: {}, applied: {}, next: 1 };
   s.cards ??= { 노멀: 0, 유니크: 0, 전설: 0, 레전드: 0 };
   s.cardMarks ??= [];
+  s.shards ??= { 노멀: 0, 유니크: 0, 전설: 0, 레전드: 0 };
   return s.gear;
 }
 const ymOf = (s) => s.year * 12 + s.month - 1;
@@ -174,7 +178,7 @@ export function resaleOf(s, it) {
 }
 export function sellLuxury(s, uid) {
   const it = gearOf(s).items.find((x) => x.uid === uid); if (!it) return { ok: false, why: '가지고 있지 않습니다.' };
-  if (it.src !== 'shop') return { ok: false, why: '카드에서 나온 물건은 팔 수 없습니다. 버릴 수는 있습니다.' };
+  if (it.src !== 'shop') return { ok: false, why: '카드에서 나온 물건은 팔 수 없습니다. 수선집에서 조각으로 바꿀 수 있습니다.' };
   const money = resaleOf(s, it); removeItem(s, uid); s.cash += money;
   s.log.push(`${it.name}을(를) 중고로 팔았습니다.`);
   return { ok: true, money, text: `${it.name}을(를) 팔았습니다.` };
@@ -184,9 +188,47 @@ export function discard(s, uid) {
   removeItem(s, uid);
   return { ok: true, text: `${it.name}을(를) 버렸습니다.` };
 }
+export const labelOf = (it) => (it.plus ? `${it.name} +${it.plus}` : it.name);
+const cidOf = (it) => it.cid ?? CARD_ITEMS.find((x) => x.name === it.name)?.id;
+// 함께 합칠 수 있는 같은 물건들. 끝까지 강화한 것은 빠진다.
+export function twinsOf(s, it) { if (it.src !== 'card' || (it.plus ?? 0) >= PLUS_MAX) return []; const id = cidOf(it); return gearOf(s).items.filter((x) => x.src === 'card' && (x.plus ?? 0) < PLUS_MAX && cidOf(x) === id); }
+// 많이 강화한 쪽(같으면 입은 쪽)이 남고, 가장 덜 강화한 하나가 들어간다.
+export function enhance(s, uid) {
+  const g = gearOf(s), it = g.items.find((x) => x.uid === uid); if (!it) return { ok: false, why: '가지고 있지 않습니다.' };
+  if (it.src !== 'card') return { ok: false, why: '카드에서 나온 물건만 강화할 수 있습니다.' }; if ((it.plus ?? 0) >= PLUS_MAX) return { ok: false, why: '끝까지 강화한 물건입니다.' };
+  const on = (x) => (g.worn[x.slot] === x.uid ? 1 : 0), list = twinsOf(s, it).sort((a, b) => (b.plus ?? 0) - (a.plus ?? 0) || on(b) - on(a)); if (list.length < 2) return { ok: false, why: '같은 물건이 하나 더 있어야 합니다.' };
+  const keep = list[0], spare = list.at(-1), worn = on(keep) || on(spare), was = labelOf(keep), id = cidOf(keep);
+  const main = STAT_KEYS.filter((k) => keep.eff[k]).sort((a, b) => keep.eff[b] - keep.eff[a])[0];
+  keep.plus = (keep.plus ?? 0) + 1; keep.eff[main] += PLUS_STEP[keep.tier]; const final = keep.plus === PLUS_MAX; if (final) { keep.cid = id; keep.name = FINAL_NAMES[id] ?? keep.name; }
+  removeItem(s, spare.uid); if (worn) g.worn[keep.slot] = keep.uid; applyGear(s);
+  const text = final ? `${was}이(가) 새 이름을 얻었습니다. ${keep.name}!` : `${labelOf(keep)}이(가) 되었습니다.`; s.log.push(text);
+  return { ok: true, final, item: { ...keep, label: labelOf(keep), text: effText(keep.eff) }, text };
+}
+export function enhanceAll(s) {
+  let n = 0; const done = []; for (let it; (it = gearOf(s).items.find((x) => twinsOf(s, x).length > 1)); n++) { const r = enhance(s, it.uid); if (!r.ok) break; if (r.final) done.push(r.item.name); }
+  return n ? { ok: true, n, done, text: `${n}번 강화했습니다.${done.length ? ` 새 이름을 얻은 물건은 ${done.join(', ')}입니다.` : ''}` } : { ok: false, why: '합칠 수 있는 같은 물건이 없습니다.' };
+}
+// 수선집에 맡긴다. 강화한 만큼 조각도 더 나오고, 가끔 두 배로 쳐 준다.
+export function mend(s, uid) {
+  const g = gearOf(s), it = g.items.find((x) => x.uid === uid); if (!it) return { ok: false, why: '가지고 있지 않습니다.' }; if (it.src !== 'card') return { ok: false, why: '카드에서 나온 물건만 맡길 수 있습니다.' };
+  const r = hash(`${s.seed ?? 1}:mend:${uid}`), luck = (r % 1000) / 1000 < LUCK, n = (1 + (it.plus ?? 0)) * (luck ? 2 : 1), say = luck ? MENDER_LUCK : MENDER;
+  removeItem(s, uid); s.shards[it.tier] += n;
+  return { ok: true, n, luck, tier: it.tier, say: say[r % say.length], text: `${it.tier} 조각 ${n}개를 받았습니다. "${say[r % say.length]}"` };
+}
+// 한꺼번에 맡길 물건: 입지 않았고, 강화하지 않았고, 합칠 짝도 없는 것.
+export function spares(s) { const g = gearOf(s), worn = new Set(Object.values(g.worn)); return g.items.filter((x) => x.src === 'card' && !worn.has(x.uid) && !x.plus && twinsOf(s, x).length < 2); }
+export function mendAll(s) {
+  const list = spares(s); if (!list.length) return { ok: false, why: '맡길 물건이 없습니다.' }; let n = 0, luck = 0; for (const it of list) { const r = mend(s, it.uid); n += r.n; luck += r.luck ? 1 : 0; }
+  return { ok: true, n, luck, text: `물건 ${list.length}개를 맡기고 조각 ${n}개를 받았습니다.${luck ? ` 주인이 ${luck}개는 두 배로 쳐 줬습니다.` : ''}` };
+}
+export function forge(s, tier) {
+  gearOf(s); const i = TIERS.indexOf(tier), need = SHARD_N[tier]; if (i < 0) return { ok: false, why: '없는 등급입니다.' };
+  if (s.shards[tier] < need) return { ok: false, why: `${tier} 조각 ${need}개가 필요합니다. 지금 ${s.shards[tier]}개입니다.` };
+  const to = TIERS[Math.min(i + 1, TIERS.length - 1)]; s.shards[tier] -= need; s.cards[to] += 1; return { ok: true, to, text: `${tier} 조각 ${need}개로 ${to} 카드 1장을 만들었습니다.` };
+}
 export function itemsOf(s) {
   const g = gearOf(s), worn = new Set(Object.values(g.worn));
-  return g.items.map((it) => ({ ...it, worn: worn.has(it.uid), resale: resaleOf(s, it), text: it.src === 'shop' ? `${it.stat} +${it.bonus}` : effText(it.eff) }));
+  return g.items.map((it) => ({ ...it, label: labelOf(it), twin: twinsOf(s, it).length > 1, worn: worn.has(it.uid), resale: resaleOf(s, it), text: it.src === 'shop' ? `${it.stat} +${it.bonus}` : effText(it.eff) }));
 }
 
 // ---------- 카드 ----------
@@ -254,5 +296,5 @@ export function openCard(s, tier) {
   const it = newItem(s, { src: 'card', tier, slot: pickd.slot, name: pickd.name, cid: pickd.id, eff: { ...pickd.eff } });
   if (!g.worn[it.slot]) { g.worn[it.slot] = it.uid; applyGear(s); }
   s.log.push(`${tier} 카드에서 ${it.name}이(가) 나왔습니다.`);
-  return { ok: true, item: { ...it, text: effText(it.eff) }, worn: g.worn[it.slot] === it.uid };
+  return { ok: true, item: { ...it, text: effText(it.eff) }, twin: twinsOf(s, it).length > 1, worn: g.worn[it.slot] === it.uid };
 }

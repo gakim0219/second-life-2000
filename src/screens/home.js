@@ -24,6 +24,7 @@ import { showMet } from './love.js';
 import { friendHelps } from '../network.js';
 import { DISCLAIMER } from '../invest.js';
 import { openStat } from './stat.js';
+import { planOf } from '../meets.js';
 import { timesBar, doMany } from './times.js';
 import { abroadSheet } from './abroad.js';
 
@@ -140,6 +141,7 @@ function home(ctx) {
       icon(g.open ? ICON[g.name] ?? 'spark' : 'lock', 'h-ico'), h('b', { className: 'h-lbl', text: g.label }))),
       !inArmy(s) || onPass(s) ? h('button', { className: 'h-act', on: { click: () => goSafe(ctx, 'trip') } }, icon('plane', 'h-ico'), h('b', { className: 'h-lbl', text: s.trip ? '여행 중' : '여행' })) : null,
       !inArmy(s) || onPass(s) ? h('button', { className: 'h-act', on: { click: () => goSafe(ctx, 'hobby') } }, icon('hobby', 'h-ico'), h('b', { className: 'h-lbl', text: '취미' })) : null),
+    planOf(s) ? h('button', { className: 'h-link h-plan', on: { click: () => goSafe(ctx, 'trip') } }, icon('plane'), h('span', {}, h('small', { text: `${planOf(s).month}월 여행 약속` }), h('b', { text: `${planOf(s).name} · ${planOf(s).who}` })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
     s.queue.length ? h('button', { className: 'h-story', on: { click: () => { deferScenes(false); resumeFlow(ctx); } } }, h('span', { className: 'qdot', 'aria-hidden': 'true' }), h('b', { text: `미룬 이야기 ${s.queue.length}개 보기` }), h('em', { 'aria-hidden': 'true', text: '›' })) : null,
     inArmy(s) ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, 'job') } }, icon('building'), h('span', {}, h('small', { text: '부대' }), h('b', { text: `${armyView(s).rank} · 전역까지 ${armyView(s).left}달` }))) : null,
     !inArmy(s) && (stage === '사회인' || s.company || canSeek(s).ok) ? h('button', { className: 'h-link', on: { click: () => goSafe(ctx, workScreen(s)) } }, icon('building'), h('span', {}, h('small', { text: stage === '대학' && !s.company ? '취업 준비' : workLabel(s) }), h('b', { text: workTitle(s) })), h('em', { 'aria-hidden': 'true', text: '›' })) : null,

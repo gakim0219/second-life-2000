@@ -97,6 +97,7 @@ export function advance(ctx) {
   const fromFlow = !!flow; flow = null;
   if (fromFlow) ctx.stack.length = 0;
   if (ctx.stack.length) return ctx.back();
+  if (fromFlow && s.trip?.promised && !s.trip.step) return go('trip'); // 약속한 여행은 그 달에 저절로 떠난다
   return go('home');
 }
 // 다른 담당 화면을 부를 때. 파일이 아직 없어도 게임이 멈추지 않게 제자리로 돌아온다.

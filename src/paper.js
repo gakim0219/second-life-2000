@@ -6,6 +6,8 @@ import { contestNews } from './contest.js';
 import HEADLINES from '../data/market/headlines.js';
 import HINTS from '../data/market/hints.js';
 import NEWS from '../data/news.js';
+import { marketNews } from './future.js';
+import { FUTURE_NEWS } from '../data/news_future.js';
 
 export const LAST_NEWS = '2026-10';
 const key = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
@@ -79,21 +81,29 @@ function holdingAlerts(s) {
   }
   return out;
 }
+const futureEra = (k) => FUTURE_NEWS.filter(([ym]) => ym === k).map(([, 분류, text]) => ({ text, 분류, url: null }));
+const DAILY_LATER = ['신문이 얇다. 이번 달은 큰일 없이 지나간다.', '날씨와 동네 소식이 지면을 채웠다. 이런 달이 고맙다.', '처음 보는 뉴스인데도 놀랄 일은 없었다.', '신문을 접고 창문을 열었다. 조용한 달이다.', '큰 글씨로 바꿔 놓은 신문이 술술 읽힌다.'];
 function marketLine(s) {
+  const pct = moveOf(s); return pct == null || Math.abs(pct) < 10 ? null : { pct, text: `이번 달 코스피 ${pct > 0 ? '+' : '−'}${Math.abs(pct)}%` };
+}
+function moveOf(s) {
+  inv.posOf(s); // 앞날의 시세가 이 인생의 것으로 이어져 있게 한다
   const y0 = s.month === 1 ? s.year - 1 : s.year, m0 = s.month === 1 ? 12 : s.month - 1;
   const a = inv.indexAt('kospi', y0, m0), b = inv.indexAt('kospi', s.year, s.month);
   if (!a || !b) return null;
-  const pct = Math.round((b / a - 1) * 100);
-  if (Math.abs(pct) < 10) return null;
-  return { pct, text: `이번 달 코스피 ${pct > 0 ? '+' : '−'}${Math.abs(pct)}%` };
+  return Math.round((b / a - 1) * 100);
 }
 
 // ---------- 이달의 신문 ----------
 export function monthlyPaper(s) {
-  const k = keyOf(s), ended = k > LAST_NEWS, contest = contestNews(s), money = [...inv.init(s).ledger];
+  const k = keyOf(s), ended = k > LAST_NEWS && s.year === 2026, contest = contestNews(s), money = [...inv.init(s).ledger];
   const base = { ym: k, year: s.year, month: s.month, reviewYear: s.month === 1 && inv.annualOf(s)[s.year - 1] ? s.year - 1 : null, contest, money, alerts: holdingAlerts(s) };
   if (ended) {
     return { ...base, ended: true, endedCard: { title: '기억이 끝난 달', text: '여기서부터는 회귀 전의 나도 겪어 보지 못한 날들이다.', priceNote: '10월 28일 이후 시세 없음' }, headlines: [], era: [], society: null, daily: null, memory: null, market: null };
+  }
+  if (s.year > 2026) {
+    const headlines = marketNews(s, moveOf(s) ?? 0), era = futureEra(k);
+    return { ...base, ended: false, made: true, endedCard: null, headlines, era, society: null, daily: !headlines.length && !era.length ? DAILY_LATER[(s.year * 5 + s.month) % DAILY_LATER.length] : null, memory: null, market: marketLine(s) };
   }
   const { headlines, avoid } = linesOf(k), era = eraOf(k), society = societyOf(k, avoid);
   const daily = !headlines.length && !era.length ? DAILY[(s.year + s.month) % DAILY.length] : null;
@@ -109,8 +119,8 @@ export function headlineCard(s) {
 export function newsScrap(s, year) {
   const out = [], now = keyOf(s);
   for (let m = 1; m <= 12; m++) {
-    const k = key(year, m); if (k >= now || k > LAST_NEWS) break;
-    const { headlines } = linesOf(k), era = eraOf(k);
+    const k = key(year, m); if (k >= now) break;
+    const { headlines } = linesOf(k), era = year > 2026 ? futureEra(k) : eraOf(k);
     if (headlines.length || era.length) out.push({ ym: k, headlines, era });
   }
   return out;

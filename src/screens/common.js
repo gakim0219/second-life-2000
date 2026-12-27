@@ -3,13 +3,15 @@ import { moveDue } from '../parents.js';
 import { homeTypeOf } from '../family.js';
 import { billOf, forecast } from '../tax.js';
 // 시작·홈·장면·신문·엔딩이 같이 쓰는 것: 달 넘김 흐름, 배경, 인물 이름, 작은 그래프.
-import { h, won, bgInto, hasMe, hasBg, photo, kinPhoto, setBgTable, setBgAlias } from '../ui.js';
+import { h, won, bgInto, hasMe, hasBg, photo, kinPhoto, setBgTable, setBgAlias, setLookStage } from '../ui.js';
 import { otherSchool } from '../crush.js';
 import { ctx as appCtx } from '../shell.js';
 import { nextMonth } from '../core.js';
 import { sfx } from '../sound.js';
 import { veil } from './motion.js';
 import { contestState } from '../contest.js';
+import { canSeason, seasonSkip } from '../later.js';
+import { planOf } from '../meets.js';
 import { homeBrief, canRefill, refill, doKaraoke, projectPending, projectStatus } from '../activities.js';
 import { inArmy, examOf, examPending } from '../school.js';
 import { eventById } from '../events.js';
@@ -43,9 +45,10 @@ function statChanges(s, before) {
   return out;
 }
 let turning = false; // 막이 내려간 사이 다시 눌러도 달이 두 번 넘어가지 않는다
-export function monthFlow(ctx) {
+export function monthFlow(ctx, season = false) {
   if (turning) return null;
-  const s = ctx.s, logAt = s.log.length, before = s.paperStats;
+  const s = ctx.s, logAt = s.log.length; if (season) seasonSkip(s, (x) => !!billOf(x) || !!moveDue(x) || !!forecast(x)?.short || !!planOf(x) || love.pendingScenes(x).some((d) => !/^love:(night|intro)$/.test(d.id)));
+  const before = s.paperStats;
   nextMonth(s); deferred = false; sfx('month');
   flow = fresh();
   flow.log = s.log.slice(logAt);
@@ -55,6 +58,10 @@ export function monthFlow(ctx) {
   if (!v) return advance(ctx);
   turning = true;
   return v.then(() => { turning = false; return advance(ctx); });
+}
+export function askSeason(ctx) {
+  if (ctx.s.queue.length || billOf(ctx.s) || forecast(ctx.s)?.short) { askNext(ctx); return; }
+  monthFlow(ctx, true);
 }
 // 달 넘기기. 대회 경고가 있으면 먼저 묻는다.
 export function askNext(ctx) {
@@ -75,7 +82,8 @@ export function nextBar(ctx) {
   return h('div', { className: `bar next-bar${full ? ' ready' : ''}` }, h('div', {},
     full && canRefill(ctx.s) ? h('button', { className: 'btn next-refill', text: '칸 1개 무료 충전', on: { click: () => { const r = refill(ctx.s); ctx.save(); ctx.toast(r.ok ? r.text : r.why); ctx.draw(); } } })
       : h('span', { className: 'next-left num', text: full ? '이번 달 칸을 다 썼다' : `남은 칸 ${b.slotsLeft}` }),
-    h('button', { className: `btn next-btn ${full ? 'main' : ''}`, on: { click: () => askNext(ctx) } }, full ? '이번 달 마무리 →' : '다음 달로 →')));
+    h('button', { className: `btn next-btn ${full ? 'main' : ''}`, on: { click: () => askNext(ctx) } }, full ? '이번 달 마무리 →' : '다음 달로 →'),
+    canSeason(ctx.s) ? h('button', { className: 'btn next-season', text: '한 계절 →', 'aria-label': '한 계절을 평소처럼 보내기', on: { click: () => askSeason(ctx) } }) : null));
 }
 // 큐에 남은 장면부터 이어 간다. 새 게임 시작과 불러온 직후에 쓴다.
 export function resumeFlow(ctx) { flow = fresh(); return advance(ctx); }
@@ -333,6 +341,10 @@ export function whoId(who) {
 }
 // 있는 사진 중 지금 시기에 가장 가까운 것을 고른다. 시기가 지나면 마지막으로 찍힌 때의 사진을 쓴다.
 // 사진이 없으면 뒤의 이름 글자가 보인다.
+// 마흔둘(2031년)부터 나와 가족은 나이 든 사진을 쓴다. 다른 사람은 예전 사진이라 '젊은 날 사진'이라고 적는다.
+export const LOOK_OLD = 2031;
+setLookStage((stage) => (stage === '사회인' && appCtx.s?.year >= LOOK_OLD ? '중년' : stage));
+export const youngTag = (s, id) => (s?.year >= LOOK_OLD && id && photo(id, '사회인') ? h('span', { className: 'young-tag', text: '젊은 날 사진' }) : null);
 export function portrait(who, stage) {
   const name = whoName(who), id = whoId(who), img = id ? photo(id, stage) : null;
   return h('div', { className: 'who-pic' }, h('span', { className: 'who-letter', 'aria-hidden': 'true', text: (name ?? '?').replace(/ 선생님$/, '').slice(0, 1) }), img);

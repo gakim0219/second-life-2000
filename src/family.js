@@ -6,6 +6,8 @@ import { inArmy } from './school.js';
 import * as invest from './invest.js';
 import { setRecord } from './ending.js';
 import { afterParting } from './bonds.js';
+import { GROW_SCENES } from '../data/child_scenes.js';
+import { LATER_PARENT, LATER_ACTS, LATER_REGRESS } from '../data/later_family.js';
 
 export const MARRY_LIMIT_CHILD = 3; // 자녀 수 상한(미정, 가정)
 export const EDU = [0, 300000, 1000000]; // 교육비 선택(아이당 매달): 없음 / 보통 / 많이
@@ -38,6 +40,8 @@ export function canHaveChild(s) {
   const P = spouse(s);
   if (!P) return { ok: false, why: '결혼한 뒤에 정할 수 있습니다.' };
   if (P.자녀.length >= MARRY_LIMIT_CHILD) return { ok: false, why: '더는 정하지 않습니다.' };
+  if (P.자녀.length && childMonths(s, P.자녀.at(-1)) < 12) return { ok: false, why: '아기가 돌을 지난 뒤에 정합니다.' };
+  if (s.year >= 2035) return { ok: false, why: '우리 나이에는 이제 정하지 않습니다.' };
   return { ok: true };
 }
 export function haveChild(s, name) {
@@ -64,8 +68,15 @@ export const childMonths = (s, c) => ym(s) - (c.태어남.year * 12 + c.태어�
 // 아이 한 명의 매달 양육비. 어릴수록 많이 든다.
 export function childCost(s, c) {
   const y = Math.floor(childMonths(s, c) / 12);
-  return y < 3 ? 800000 : y < 7 ? 600000 : 400000;
+  if (isGrown(s, c)) return 0;
+  return y < 3 ? 800000 : y < 7 ? 600000 : y < 13 ? 400000 : y < 19 ? 700000 : 1000000;
 }
+// 제 힘으로 사는 아이: 첫 월급을 받았거나, 일을 시작했거나, 스물여섯이 넘었다.
+export const isGrown = (s, c) => { const y = Math.floor(childMonths(s, c) / 12); return y >= 26 || (y >= 18 && (c.진로 === '일' || (c.장면 ?? []).includes('첫월급'))); };
+export const eduCost = (s, c) => (Math.floor(childMonths(s, c) / 12) < 19 ? EDU[init(s).교육] : 0);
+const CLOSE = [[75, '무슨 일이든 먼저 말해 줍니다.'], [50, '묻는 말에 잘 대답합니다.'], [30, '요즘 말수가 적습니다.'], [0, '눈을 잘 마주치지 않습니다.']];
+export const closeWord = (c) => CLOSE.find(([v]) => (c.정 ?? 55) >= v)[1];
+export const pathWord = (s, c) => { const y = Math.floor(childMonths(s, c) / 12); return y >= 18 && c.진로 ? (c.진로 === '일' ? '일하는 중' : isGrown(s, c) ? '직장인' : '대학생') : y >= 15 && c.고교 ? c.고교 : ''; };
 export function setEducation(s, level) {
   init(s);
   if (!Number.isInteger(level) || EDU[level] == null) return { ok: false, why: '없는 선택입니다.' };
@@ -84,10 +95,10 @@ export function familyPanel(s) {
   if (!P) return null;
   syncHome(s);
   const away = ym(s) - (P.마지막 ?? ym(s));
-  const kidCost = P.자녀.reduce((a, c) => a + childCost(s, c) + EDU[f.교육], 0);
+  const kidCost = P.자녀.reduce((a, c) => a + childCost(s, c) + eduCost(s, c), 0);
   // 저장된 직업은 고백할 때 표현이다. 해가 바뀌면 그때 표현으로 다시 읽는다.
   return { 배우자: P.이름, 직업: P.직업표 ? jobAt(P.직업표, s.year) : P.직업 ?? '', 사이문구: P.사이 >= 70 ? '저녁을 같이 먹는 날이 많습니다.' : P.사이 >= 30 ? '요즘 대화가 짧습니다.' : '말을 안 한 지 오래됐습니다.',
-    자녀: P.자녀.map((c) => ({ 이름: c.이름, 나이: Math.floor(childMonths(s, c) / 12), 이름정함: !!c.이름정함 })), 가족칸: familySlots(s),
+    자녀: P.자녀.map((c) => ({ 이름: c.이름, 나이: Math.floor(childMonths(s, c) / 12), 이름정함: !!c.이름정함, 사이: Math.floor(childMonths(s, c) / 12) >= 7 ? closeWord(c) : '', 길: pathWord(s, c) })), 가족칸: familySlots(s),
     칸안내: familySlots(s) ? '아이가 어려서 달마다 가족 칸이 먼저 빠집니다.' : '달에 한 번은 가족과 시간을 보내야 멀어지지 않습니다.', 멀어지는중: away > 2,
     월양육비: kidCost, 교육: f.교육, 배우자수입: spouseIncome(s), 집: f.home, 이혼가능: canDivorce(s).ok };
 }
@@ -100,6 +111,7 @@ export function familyTime(s) {
   s.used += 1;
   P.사이 = Math.min(100, P.사이 + 12);
   P.마지막 = ym(s);
+  for (const c of P.자녀) c.정 = clamp((c.정 ?? 55) + 2, 0, 100);
   s.stress = Math.max(0, s.stress - 2);
   raise(s, '매력', 0.3);
   const t = P.자녀.length ? `${P.이름}, 아이들과 저녁을 먹었습니다.` : `${P.이름}과(와) 저녁을 먹었습니다.`;
@@ -211,12 +223,14 @@ export const PARENT_SCENES = [
   { id: '부모_코로나', skipIf: '부모_찻집', from: 2020, to: 2020, month: 3, title: '손님이 끊겼습니다', text: '퇴근 시간인데 가게에 손님이 없습니다. 어머니가 계산대를 닦고 또 닦습니다.', acts: ['가게지키기'], skip: '안부만 묻고 전화를 끊었습니다.', mute: 2 },
   { id: '부모_칠순', from: 2018, to: 2024, title: '칠순', text: '아버지 칠순이 다가옵니다. 아버지는 밥이나 먹자고 합니다.', acts: ['칠순잔치', '효도여행'], skip: '가족끼리 밥을 먹었습니다.', mute: 2 },
   { id: '부모_2026', from: 2026, to: 2026, title: '올해 설날', text: '부모님이 같은 자리에 앉아 있습니다. 첫 생의 2026년과 다른 식탁입니다.', tea: '어머니가 찻집에서 가져온 차를 따릅니다. 첫 생의 2026년에는 없던 찻잔입니다.', acts: [], skip: '밥을 두 그릇 먹었습니다.', mute: 3 },
+  ...LATER_PARENT,
 ];
 export const PARENT_ACTS = {
   가게고치기: { cost: 30000000, from: 2013, to: 2016, flag: '첫가게지킴', bond: 8, label: '가게를 고쳐 드린다', text: '간판과 진열대를 고쳐 드렸습니다. 어머니가 영수증을 오래 들여다봤습니다.' },
   가게지키기: { cost: 10000000, from: 2013, to: 2021, flag: '첫가게지킴', bond: 6, label: '월세와 외상을 막아 드린다', text: '가게 월세와 거래처 외상을 대신 막았습니다.' },
-  건강검진: { cost: 1000000, from: 2015, to: 2026, flag: '부모_건강챙김', bond: 5, label: '정밀 검진을 모시고 간다', text: '부모님을 모시고 정밀 검진을 받았습니다. 일찍 찾아서 다행이라고 의사가 말했습니다.' },
-  효도여행: { cost: 3000000, from: 2010, to: 2026, flag: '부모_효도여행', bond: 6, label: '효도 여행을 보내 드린다', text: '부모님과 3박 4일 여행을 다녀왔습니다.' },
+  ...LATER_ACTS,
+  건강검진: { cost: 1000000, from: 2015, to: 2040, flag: '부모_건강챙김', bond: 5, label: '정밀 검진을 모시고 간다', text: '부모님을 모시고 정밀 검진을 받았습니다. 일찍 찾아서 다행이라고 의사가 말했습니다.' },
+  효도여행: { cost: 3000000, from: 2010, to: 2040, flag: '부모_효도여행', bond: 6, label: '효도 여행을 보내 드린다', text: '부모님과 3박 4일 여행을 다녀왔습니다.' },
   칠순잔치: { cost: 5000000, from: 2018, to: 2024, flag: '부모_칠순잔치', bond: 7, label: '칠순 잔치를 연다', text: '칠순 잔치를 열었습니다. 동네 어른들이 다 왔습니다.' },
 };
 function parentCheck(s, key) {
@@ -242,7 +256,7 @@ export function parentAct(s, key) {
 // 지금 고를 수 있는 효도 목록(메뉴용). 잠긴 것도 이유와 함께 준다.
 export function parentOptions(s) {
   init(s);
-  return Object.entries(PARENT_ACTS).map(([key, A]) => ({ key, label: A.label, cost: A.cost, ...parentCheck(s, key) }));
+  return Object.entries(PARENT_ACTS).filter(([key]) => s.year > 2026 || !LATER_ACTS[key]).map(([key, A]) => ({ key, label: A.label, cost: A.cost, ...parentCheck(s, key) }));
 }
 // 안부 들르기: 활동 칸 1, 작은 돈. 해마다 세 번까지 사이가 오른다.
 export function parentVisit(s) {
@@ -268,6 +282,7 @@ const REGRESS = [
   { id: '회귀:2020', from: 202001, title: '기억하는 겨울', text: '신문 구석에 낯선 폐렴 기사가 작게 실렸습니다. 다들 그냥 넘깁니다. 기억이 맞다면 곧 많은 것이 멈춥니다.', label: '부모님께 전화합니다.' },
   { id: '회귀:말할뻔', from: 202403, title: '말할 뻔한 밤', text: '늦은 밤 술잔을 앞에 두고 "내가 사실은" 하고 입을 열었습니다. 상대가 쳐다봅니다. 뒷말이 나오지 않았습니다.', label: '아무것도 아니라고 합니다.' },
   { id: '회귀:기억끝', from: 202601, title: '기억의 끝', text: '2026년입니다. 내 기억은 여기까지입니다. 앞으로의 뉴스는 나도 처음 봅니다.', label: '달력을 넘깁니다.' },
+  ...LATER_REGRESS,
 ];
 
 // ---------- 장면 목록 ----------
@@ -276,6 +291,7 @@ const childSceneDefs = [
   { key: '재롱잔치', due: (m, s) => m >= 60 && s.month === 12, text: (n) => `${n}의 유치원 재롱 잔치 날입니다. 맨 앞줄 자리를 맡아 두라고 합니다.`, choices: [{ label: '일을 미루고 간다', gap: 8 }, { label: '일이 있어 못 간다', gap: -6 }] },
   { key: '입학식', due: (m, s) => m >= 72 && s.month === 3, text: (n) => `${n}의 초등학교 입학식입니다. 가방이 몸보다 큽니다.`, choices: [{ label: '손을 잡고 교문까지 간다', gap: 8 }, { label: '사진으로 받아 본다', gap: -6 }] },
 ];
+const kidsOf = (s) => [...(spouse(s)?.자녀 ?? []).map((c, i) => ['a', c, i]), ...init(s).이전자녀.map((c, i) => ['b', c, i])];
 export function pendingScenes(s) {
   const f = init(s);
   const out = [];
@@ -285,7 +301,7 @@ export function pendingScenes(s) {
   for (const sc of PARENT_SCENES) {
     if (seen(s, sc.id) || s.year < sc.from || s.year > sc.to || (sc.month && s.month < sc.month) || (sc.skipIf && s.flags[sc.skipIf])) continue;
     if (stageOf(s) !== '사회인' && stageOf(s) !== '대학') continue;
-    out.push({ id: sc.id, title: sc.title, text: tea && sc.tea ? sc.tea : sc.text, who: '부모님', kind: '부모', choices: [...sc.acts.map((k) => ({ label: PARENT_ACTS[k].label, cost: PARENT_ACTS[k].cost, ...parentCheck(s, k) })), { label: sc.skip ? '이번에는 넘어간다' : '넘어간다', ok: true }] });
+    out.push({ id: sc.id, title: sc.title, text: tea && sc.tea ? sc.tea : sc.text, who: '부모님', kind: '부모', bg: sc.bg, choices: [...(sc.opts ?? []).map((o) => ({ label: o.label, cost: o.cost, ok: !o.cost || s.cash >= o.cost, why: o.cost && s.cash < o.cost ? '돈이 모자랍니다.' : undefined })), ...sc.acts.map((k) => ({ label: PARENT_ACTS[k].label, cost: PARENT_ACTS[k].cost, ...parentCheck(s, k) })), ...(sc.opts ? [] : [{ label: sc.skip ? '이번에는 넘어간다' : '넘어간다', ok: true }])] });
   }
   if (s.flags.부모_병원 && !seen(s, '부모_병원')) {
     out.push({ id: '부모_병원', title: '병원', text: '늦게 찾았습니다. 수술은 잘 됐지만 병원비가 크고 어머니가 많이 야위었습니다. 첫 생과 같은 복도입니다.', who: '부모님', kind: '부모', choices: [{ label: '병원비를 맡는다', cost: 20000000, ok: s.cash >= 20000000, why: s.cash >= 20000000 ? undefined : '돈이 모자랍니다.' }, { label: '형편껏 보탠다', cost: 3000000, ok: s.cash >= 3000000, why: s.cash >= 3000000 ? undefined : '돈이 모자랍니다.' }, { label: '병실을 지킨다', ok: true }] });
@@ -305,6 +321,11 @@ export function pendingScenes(s) {
       }
     });
   }
+  // 자라는 아이. 한 달에 한 아이 앞에 하나씩만. 헤어진 뒤에도 아이의 큰 날에는 간다.
+  for (const [who, c, i] of kidsOf(s)) {
+    const m = childMonths(s, c), d = GROW_SCENES.find((x) => m >= x.from && m < x.until && (!x.month || x.month === s.month) && !c.장면.includes(x.key)); if (!d) continue;
+    out.push({ id: `자람:${who}${i}:${d.key}`, title: d.title, text: d.text(c.이름), kind: '자람', bg: d.bg ? [d.bg] : undefined, choices: d.choices.map((x) => ({ label: x.label, cost: x.cost, ok: !x.cost || s.cash >= x.cost, why: x.cost && s.cash < x.cost ? '돈이 모자랍니다.' : undefined })) });
+  }
   return out;
 }
 export function chooseScene(s, id, i = 0) {
@@ -323,6 +344,7 @@ export function chooseScene(s, id, i = 0) {
       return { ok: true, text: '퇴원하는 날 아버지가 먼저 신발을 신었습니다.' };
     }
     const sc = PARENT_SCENES.find((x) => x.id === id);
+    if (sc.opts) { const o = sc.opts[i]; if (o.cost) s.cash -= o.cost; if (o.bond) addParent(s, o.bond); if (o.stress) s.stress = clamp(s.stress + o.stress, 0, 100); done(s, id); say(s, o.text); return { ok: true, text: o.text }; }
     if (i < sc.acts.length) { const r = parentAct(s, sc.acts[i]); if (!r.ok) return r; done(s, id); return r; }
     done(s, id);
     if (sc.mute) addParent(s, sc.mute);
@@ -334,6 +356,12 @@ export function chooseScene(s, id, i = 0) {
     const P = s.partner; f.돈장면 = ym(s);
     if (i === 0) { P.사이 = Math.max(0, P.사이 - 3); s.stress = Math.max(0, s.stress - 5); return { ok: true, text: '화를 낸 뒤 같이 계산기를 두드렸습니다.' }; }
     P.사이 = Math.max(0, P.사이 - 12); return { ok: true, text: `${P.이름}은(는) 더 묻지 않았습니다. 그날부터 말수가 줄었습니다.` };
+  }
+  if (scene.kind === '자람') {
+    const [, at, key] = id.split(':'), c = kidsOf(s).find(([w, , k]) => `${w}${k}` === at)[1], o = GROW_SCENES.find((x) => x.key === key).choices[i], P = spouse(s);
+    if (o.cost) s.cash -= o.cost; if (o.stress) s.stress = clamp(s.stress + o.stress, 0, 100);
+    c.정 = clamp((c.정 ?? 55) + o.close, 0, 100); c.공부 = (c.공부 ?? 0) + (o.study ?? 0); if (o.path) c[o.path[0]] = o.path[1]; if (P) P.사이 = clamp(P.사이 + (o.gap ?? 0), 0, 100);
+    c.장면.push(key); say(s, `${c.이름}의 ${GROW_SCENES.find((x) => x.key === key).title}`); return { ok: true, text: o.text };
   }
   if (scene.kind === '자녀') {
     const [, idx, key] = id.split(':'); const P = s.partner; const c = P.자녀[+idx];
@@ -376,7 +404,7 @@ export function onMonth(s) {
     P.나쁜달 = P.사이 < 30 ? (P.나쁜달 ?? 0) + 1 : 0;
     if (s.cash < 0 && P.사이 > 0) P.사이 = Math.max(0, P.사이 - 2);
     s.cash += spouseIncome(s);
-    for (const c of P.자녀) s.cash -= childCost(s, c) + EDU[f.교육];
+    for (const c of P.자녀) s.cash -= childCost(s, c) + eduCost(s, c);
     s.used = Math.min(s.capacity, s.used + familySlots(s));
     // 큰 손실이면 부부 장면
     const nw = netWorth(s);

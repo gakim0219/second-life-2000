@@ -236,11 +236,11 @@ function epilogue(s, net, co, opts) {
   const names = opts.names ?? s.names ?? {};
   const cards = [];
   const par = s.bonds?.부모님 ?? 50;
-  cards.push({ kind: '가족', who: '부모님', text: par >= GOOD ? '부모님은 건강하게 2026년의 식탁에 앉아 있습니다.' : par >= 40 ? '부모님은 가끔 전화로 안부를 묻습니다.' : '부모님과는 연락이 드뭅니다.' });
+  cards.push({ kind: '가족', who: '부모님', text: par >= GOOD ? `부모님은 건강하게 ${s.year}년의 식탁에 앉아 있습니다.` : par >= 40 ? '부모님은 가끔 전화로 안부를 묻습니다.' : '부모님과는 연락이 드뭅니다.' });
   const sp = spouseOf(s);
   if (sp) {
     cards.push({ kind: '가족', who: sp.이름, text: (sp.사이 ?? 0) >= GOOD ? `${sp.이름}과(와) 저녁을 같이 먹는 날이 많습니다.` : `${sp.이름}과(와) 사이에 거리가 있습니다.` });
-    for (const c of [...(sp.자녀 ?? []), ...(s.family?.이전자녀 ?? [])]) cards.push({ kind: '가족', who: c.이름, text: `${c.이름}은(는) ${Math.max(0, s.year - c.태어남.year)}살입니다.` });
+    for (const c of [...(sp.자녀 ?? []), ...(s.family?.이전자녀 ?? [])]) cards.push({ kind: '가족', who: c.이름, text: `${c.이름}은(는) ${Math.max(0, s.year - c.태어남.year)}살입니다.${s.year > 2026 ? ` ${(c.진로 === '일' ? '제 일을 하며 삽니다. ' : (c.장면 ?? []).includes('첫월급') ? '제 월급으로 삽니다. ' : c.진로 === '대학' ? '대학에 다닙니다. ' : '')}${(c.정 ?? 55) >= 75 ? '주말이면 먼저 전화합니다.' : (c.정 ?? 55) >= 40 ? '가끔 밥을 먹으러 옵니다.' : '전화는 짧게 끝납니다.'}` : ''}` });
   }
   // 일: 지금 하는 일과 가장 오래 다닌 곳
   const work = s.job?.now, past = [...(s.job?.past ?? [])].sort((a, b) => (b.to - b.from) - (a.to - a.from))[0];

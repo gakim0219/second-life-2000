@@ -1,6 +1,7 @@
 // 회사 운영. 설계: design/13, design/16 1장. 순수 함수, DOM 없음. 돈 액수는 첫 균형값.
 import { krNum } from './num.js';
 import { tierOf, gain, raise, workGain, stageOf, fatigueRate, STRESS_MAX } from './rules.js';
+import { bizMarket, baseRateIn } from './future.js';
 import { onMonth as coreOnMonth } from './core.js';
 import { registerNames, setRecord, markEarly } from './ending.js';
 import * as invest from './invest.js';
@@ -117,10 +118,11 @@ export function loadRates(json) {
 export const marketMult = (industry, year, env = ENV) => {
   if (env.market) { const v = env.market(industry, year); if (Number.isFinite(v)) return v; }
   const col = MARKET_COL[industry]; if (col === undefined) return 1;
+  if (year > 2026) return bizMarket(industry, year);
   if (year < 2010) return 1;
   return MARKET[Math.min(2026, year)][col];
 };
-const baseRate = (year, env = ENV) => (env.rate ? env.rate(year) : BASE_RATE[clamp(year, 2010, 2026)] ?? 2) / 100;
+const baseRate = (year, env = ENV) => (year > 2026 ? baseRateIn(year) : env.rate ? env.rate(year) : BASE_RATE[clamp(year, 2010, 2026)] ?? 2) / 100;
 const partnerId = (s) => s.partner?.id ?? s.partner?.who ?? s.partner?.hireId ?? null;
 
 // ---------- 회사 값 ----------

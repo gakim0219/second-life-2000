@@ -73,7 +73,9 @@ export function cancelNext(s) {
   return { ok: true, text: `${name}에 전화해 가지 못하게 됐다고 했다. 담당자는 알겠다고 짧게 답했다.` };
 }
 const track = (co) => companyById(co)?.track ?? null;
-export const rankOf = (s) => (s.job?.now ? rankName(track(s.job.now.co), s.job.now.rank) : null);
+export const rankOf = (s) => (s.job?.now ? s.job.now.title ?? rankName(track(s.job.now.co), s.job.now.rank) : null);
+// 임원 다음의 자리(2027년 이후): 대표이사 또는 고문. 연봉과 일의 무게가 바뀐다.
+export function retitle(s, title) { const n = s.job?.now; if (!n) return no('다니는 회사가 없습니다.'); const was = n.title; n.title = title; n.rankSince = mon(s); n.salary = toMan(title === '고문' ? n.salary * (was ? 0.4 : 0.6) : n.salary * 1.5); s.flags[`자리:${title}`] = true; return { ok: true }; }
 
 // ───────── 학력과 조건 ─────────
 export const gradMonth = (s) => s.graduateYear * 12 + (s.school?.대학 === 'NIT' ? 6 : 2); // 사회인이 되는 첫 달
@@ -293,7 +295,7 @@ export const law52 = (s) => !!s.job?.now && law52At(s, s.job.now);
 // 회사에 나가는 데 쓰는 칸. 주 52시간제와 재택근무 때 줄어든다.
 // 공고(o)에도 같은 계산을 쓴다: { co, tier, dept }
 export const slotsAt = (s, n) => Math.max(2, TIERS[n.tier - 1].slots - (law52At(s, n) ? 1 : 0) - (remoteAt(s, n) ? 1 : 0) + Math.min(TONES[n.tone ?? '무난'].slot, law52At(s, n) ? 1 : 9));
-export const jobSlots = (s) => (s.job?.now ? slotsAt(s, s.job.now) : 0);
+export const jobSlots = (s) => (s.job?.now ? Math.max(2, slotsAt(s, s.job.now) - (s.job.now.title === '고문' ? 2 : 0)) : 0);
 // 근무 태도: 한 번 정하면 바꿀 때까지 달마다 그대로 간다. slot은 출근 칸에 더하는 값이다.
 export const TONES = {
   무난: { slot: 0, perf: 1.5, stress: 15, text: '정해진 만큼 일한다' },
@@ -302,7 +304,7 @@ export const TONES = {
   칼퇴: { slot: -1, perf: -2.5, stress: 7, boss: -1, text: '여섯 시에 가방을 든다' },
 };
 // 한 달 출근의 피로. 직급이 오를수록 무겁고, 재택근무 때는 가볍다.
-export const workLoad = (s, tone = s.job.now.tone) => (TONES[tone].stress + Math.min(6, s.job.now.rank)) * (isRemote(s) ? 0.7 : 1);
+export const workLoad = (s, tone = s.job.now.tone) => (TONES[tone].stress + Math.min(6, s.job.now.rank) + (s.job.now.title === '대표이사' ? 3 : 0)) * (s.job.now.title === '고문' ? 0.4 : 1) * (isRemote(s) ? 0.7 : 1);
 export function setTone(s, tone) { const n = s.job?.now; if (!n || !TONES[tone]) return no('다니는 회사가 없습니다.'); n.tone = tone; return { ok: true, text: `다음 달부터 이렇게 일한다. ${TONES[tone].text}.` }; }
 function toneMonth(s) { // 달을 넘길 때 태도의 몫. 야근이 다섯 달 넘게 이어지면 성과가 잘 안 오른다.
   const n = s.job.now, t = TONES[n.tone]; n.otRun = n.tone === '야근' ? (n.otRun ?? 0) + 1 : 0;

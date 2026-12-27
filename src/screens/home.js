@@ -1,3 +1,4 @@
+import { endYear } from '../future.js';
 import { isAdmin, setAdmin } from '../admin.js';
 import { canChooseResidence, residenceOf, residenceOptions, moveResidence } from '../family.js';
 import { canChoose, promiseNote } from '../parents.js';
@@ -126,7 +127,7 @@ function home(ctx) {
         h('div', { className: 'h-id' }, h('b', { text: s.name }), h('small', { className: 'num', text: `${b.age}살 · ${inArmy(s) ? armyView(s).rank : nextSchool(s)?.text ?? stage} · ${s.year}. ${String(s.month).padStart(2, '0')}` }))),
       h('button', { className: `h-money${flash.has('cash') ? ' flash' : ''}${Math.max(Math.abs(s.cash), p.assets, Math.abs(p.netWorth)) >= 1e12 ? ' long' : ''}`, 'aria-label': '자산 보기', on: { click: () => { ctx.stack.length = 0; goSafe(ctx, 'invest'); } } },
         [['현금', s.cash], ['자산', p.assets], p.debt > 0 ? ['부채', -p.debt] : null, ['순자산', p.netWorth]].filter(Boolean).map(([t, v]) => h('span', { className: t === '순자산' ? 'h-net' : '' }, h('i', { text: t }), h('b', { className: 'num', text: won(v) })))),
-      h('div', { className: 'h-count' }, h('small', { text: '2026년 12월까지' }), h('b', { className: 'num', text: left }))),
+      h('div', { className: 'h-count' }, h('small', { text: `${endYear(s)}년 12월까지` }), h('b', { className: 'num', text: left }))),
     h('button', { className: 'h-news', 'aria-label': '이달의 신문 보기', on: { click: () => ctx.go('paper', { peek: true }) } },
       h('small', { className: 'num', text: `${s.month}월` }), h('span', { text: news.text })),
     taxBanner(ctx),

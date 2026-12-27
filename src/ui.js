@@ -72,11 +72,15 @@ export function sceneInto(el, id, name, fallback = 'linear-gradient(160deg,#1a1f
 }
 export const meKeys = () => ART.me;
 // 주인공 말고 art/me에 있는 사람(아버지, 어머니, 할머니). 이름 뒤에 시기가 붙어 있으면 지금 시기에 가까운 것을 고른다.
+// 나이 든 모습으로 바꿀 때를 정하는 함수. src/screens/common.js가 넣는다.
+let lookStage = (stage) => stage;
+export const setLookStage = (fn) => { lookStage = fn; };
 export function kinPhoto(name, stage) {
+  stage = lookStage(stage);
   const list = ART.me.filter((k) => k === name || k.startsWith(`${name}_`));
   if (!list.length) return null;
   const at = STAGES.indexOf(stage);
-  const rank = (k) => { const i = STAGES.indexOf(k.split('_')[1]); return i < 0 ? 20 : i <= at ? at - i : 10 + i; };
+  const rank = (k) => { const i = STAGES.indexOf(k.split('_')[1]); return i < 0 ? 20 : i <= at ? at - i : 30 + i; };
   return imgFrom(`me/${[...list].sort((a, b) => rank(a) - rank(b))[0]}`);
 }
 export const hasPhoto = (id) => !!index.get(id)?.names.some((n) => !n.includes('전신'));
@@ -87,7 +91,7 @@ export function bgInto(el, key, fallback = 'linear-gradient(150deg,#344055,#1c24
   if (hit) withUrl(`bg/${hit}`, (u) => { el.style.backgroundImage = `url("${u}"), ${fallback}`; });
   return el;
 }
-const STAGES = ['초등', '중학', '고등', '대학', '사회인'];
+const STAGES = ['초등', '중학', '고등', '대학', '사회인', '중년'];
 // 지금 시기에 가장 가까운 사진. 지난 시기 사진을 먼저, 없으면 뒤 시기. 대표·처음·2026은 시기를 모르는 사진이다.
 function rankPhoto(name, stage) {
   const head = name.split('_')[0], k = STAGES.indexOf(head), at = STAGES.indexOf(stage);
@@ -108,7 +112,7 @@ function imgFrom(path) {
   return img;
 }
 export function photo(who, stage, sex) {
-  if (who === 'me') { const key = `${sex}_${stage}`; return hasMe(key) ? imgFrom(`me/${key}`) : null; }
+  if (who === 'me') { const old = lookStage(stage); if (old !== stage && hasMe(`${sex}_${old}`)) stage = old; const key = `${sex}_${stage}`; return hasMe(key) ? imgFrom(`me/${key}`) : null; }
   if (!who) return null;
   const path = pickPhoto(who, stage, false);
   return path ? imgFrom(path) : null;

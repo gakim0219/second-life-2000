@@ -24,7 +24,7 @@ export function meets(s, c = {}) {
   if (c.year != null && s.year !== c.year) return false;
   if (c.month != null && s.month !== c.month) return false;
   if (c.from != null && s.year * 100 + s.month < c.from) return false;
-  if (c.to != null && s.year * 100 + s.month > c.to) return false;
+  if (c.to != null && c.to < 202600 && s.year * 100 + s.month > c.to) return false; // 2026년까지로 적힌 이야기는 이어 사는 동안에도 나온다
   if (c.stage && stageOf(s) !== c.stage) return false;
   if (c.sex && s.sex !== c.sex) return false;
   for (const [k, v] of Object.entries(c.tier ?? {})) if (tierOf(s.stats[k]) < v) return false;

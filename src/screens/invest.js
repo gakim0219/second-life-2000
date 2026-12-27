@@ -298,7 +298,7 @@ function renderInvest(ctx, params) {
   if (ui.scroll != null) { const y = ui.scroll; ui.scroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
   const setGroup = (g) => { ui.group = g; ui.q = ''; ui.tab = inv.MENU[g].includes(ui.tab) || ui.tab === '내자산' ? ui.tab : inv.MENU[g][0]; if (ui.tab === '내자산') ui.tab = inv.MENU[g][0]; ctx.refresh(); };
   return h('div', { className: 'inv stack' },
-    h('div', { className: 'section-heading' }, h('span', { className: 'eyebrow', text: 'A SMALL BEGINNING' }), h('h1', { text: '자산과 투자' }), h('p', { className: 'num', text: `${dateOf(s)} · 실제 월말 시세로 움직입니다.` })),
+    h('div', { className: 'section-heading' }, h('span', { className: 'eyebrow', text: 'A SMALL BEGINNING' }), h('h1', { text: '자산과 투자' }), h('p', { className: 'num', text: `${dateOf(s)} · ${s.year > 2026 ? '여기부터는 지어낸 시세입니다.' : '실제 월말 시세로 움직입니다.'}` })),
     summary(ctx, s),
     accountBanner(ctx, s),
     search,

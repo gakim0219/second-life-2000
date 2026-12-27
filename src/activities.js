@@ -1,3 +1,4 @@
+import { endYear } from './future.js';
 import { hasLaptop } from './devices.js';
 import * as ab from './abroad.js';
 import { fromClub } from './hobby_level.js';
@@ -539,5 +540,5 @@ export function homeBrief(s) {
   if (s.promises.length) todo.push('약속 있음');
   const left = s.capacity - s.used;
   const birth = s.birthYear ?? 1989;
-  return { slotsLeft: left, capacity: s.capacity, tired: Math.floor(s.stress), tiredFull: s.stress >= 100, todo, finishPrompt: left <= 0, age: s.year - birth, monthsLeft: (2026 - s.year) * 12 + 12 - s.month };
+  return { slotsLeft: left, capacity: s.capacity, tired: Math.floor(s.stress), tiredFull: s.stress >= 100, todo, finishPrompt: left <= 0, age: s.year - birth, monthsLeft: (endYear(s) - s.year) * 12 + 12 - s.month };
 }

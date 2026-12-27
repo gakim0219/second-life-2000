@@ -1,5 +1,6 @@
 // 인맥: 인맥 관리로 만나는 사람, 사교모임, 유명인 만남, 도움, 가상 인물 시계. 순수 함수. 근거: design/00 인맥 표, 08 4-6, 06 7장, 11, 12d, 16 3장.
 // 실존 인물은 people.json에 없다. 미성년과는 만나지 않는다(19세 미만 제외).
+import { bizMarket } from './future.js';
 import { tierOf, stageOf, gain, addStress, jobAt, raise } from './rules.js';
 import * as love from './love.js';
 import { registerNames, markEarly, markHelp } from './ending.js';
@@ -133,8 +134,8 @@ export function askFunding(s, id, opts = {}) {
 const INDUSTRY = ['뷰티·커머스', '외식 프랜차이즈', '게임회사', 'IT 플랫폼', '연예기획사'];
 // 올해(또는 내년) 업계 분위기. 종목이 아니라 업종 분위기만 말한다. 실존 회사 없음.
 function marketLine(s, ahead = 0) {
-  const y = Math.min(2026, Math.max(2010, s.year + ahead));
-  const row = MARKET[y];
+  const y = Math.max(2010, s.year + ahead);
+  const row = y > 2026 ? INDUSTRY.map((k) => bizMarket(k, y)) : MARKET[y];
   if (!row) return '요즘은 어디나 비슷하다고 합니다.';
   const hi = INDUSTRY[row.indexOf(Math.max(...row))];
   const lo = INDUSTRY[row.indexOf(Math.min(...row))];

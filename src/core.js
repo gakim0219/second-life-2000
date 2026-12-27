@@ -1,6 +1,7 @@
 import { capacityOf, stageOf, isOpen, tierOf, STRESS_MAX, naturalRecovery } from './rules.js';
 import { onMonth as abroadMonthly } from './abroad.js';
 import { eventsFor } from './events.js';
+import { endYear, nextEnd } from './future.js';
 import { draw as drawPool } from './pace.js';
 import { keepParentTrust } from './bonds.js';
 import { closeMonth, rollTerm, holidaysOf, inArmy, capacityBonus, noltoOf, ARMY_CAPACITY } from './school.js';
@@ -56,8 +57,15 @@ export function nextMonth(s) {
   for (const h of hooks) h(s);
   abroadMonthly(s);
   for (const kind of holidaysOf(s)) for (const h of holidayHooks) h(s, kind);
-  if (s.year === 2027) { s.year = 2026; s.month = 12; s.ended = 'pending'; }
+  if (s.year === endYear(s) + 1) { s.year -= 1; s.month = 12; s.ended = 'pending'; }
   if (!s.ended) queueEvents(s);
   return s;
+}
+// 결말을 본 뒤 계속 산다. 결말에 닿을 때 1월의 일(월급, 결산, 세금)은 이미 끝나 있으므로 달력만 1월로 옮기고 이야기를 넣는다.
+export const canGoOn = (s) => !!s?.ended && nextEnd(s) != null;
+export function goOn(s) {
+  const to = nextEnd(s); if (!s.ended || !to) return { ok: false, why: '이 뒤의 이야기는 아직 없습니다.' };
+  s.pastEnds = [...(s.pastEnds ?? []), { year: s.year, id: s.ended }]; s.lifeEnd = to; s.ended = null; s.year += 1; s.month = 1; s.flags.이어살기 = true;
+  queueEvents(s); return { ok: true, to };
 }
 export function statLine(s) { return Object.fromEntries(Object.entries(s.stats).map(([k, v]) => [k, tierOf(v)])); }

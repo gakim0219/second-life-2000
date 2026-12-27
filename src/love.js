@@ -139,11 +139,11 @@ export function condOf(s, p) {
 }
 function inPeriod(s, p) {
   const list = p.만남.기간들 ?? [p.만남.기간];
-  return list.some(([a, b]) => s.year >= a && s.year <= b);
+  return list.some(([a, b]) => s.year >= a && (s.year <= b || b >= 2026)); // 2026년까지로 적힌 사람은 그 뒤에도 만날 수 있다
 }
 const isMarriedOff = (s, p) => p.결혼연도 != null && s.year >= p.결혼연도 && !(p.만남.재개 && s.year >= p.만남.재개);
 // 학생 때 마음이 쓰였던 사람은 둘 다 스무 살이 되면 동창 후보로 일찍 나온다(crush.js 기록).
-const crushTie = (s, p) => { const h = s.crush?.history?.[p.id]; return !!h && ['사귐', '썸', '친한 사이'].includes(h.best) && s.year >= p.출생연도 + 20 && s.year <= (p.만남.기간?.[1] ?? 2026); };
+const crushTie = (s, p) => { const h = s.crush?.history?.[p.id]; return !!h && ['사귐', '썸', '친한 사이'].includes(h.best) && s.year >= p.출생연도 + 20 && (s.year <= (p.만남.기간?.[1] ?? 2026) || (p.만남.기간?.[1] ?? 2026) >= 2026); };
 export function crushBonus(s, id) {
   const h = s.crush?.history?.[id];
   if (!h) return 0;
@@ -750,7 +750,7 @@ function chooseArc(s, id, i) {
 
 // ---------- 연인 사이의 거리(data/love_arcs.js TOUCH) ----------
 // 연인(또는 배우자)과 데이트를 이어 가면 손잡기 → 포옹 → 첫 키스 → 함께 보내는 밤이 차례로 열린다. 한 달에 하나까지.
-const NIGHT_EVERY = 4; // 4단계 뒤 함께 보내는 밤이 다시 오는 간격(달)
+const NIGHT_EVERY = 4, NIGHT_LATER = 9; // 4단계 뒤 함께 보내는 밤이 다시 오는 간격(달). 2027년부터는 뜸하게
 function touchDue(s) {
   const P = s.partner, L = s.love;
   if (!P || !personOf(P.id) || !isAdult(s) || inService(s) || L.touchAt === ym(s)) return null;
@@ -763,7 +763,7 @@ function touchDue(s) {
     return null;
   }
   // 4단계 뒤: 최근 두 달 안에 만났고, 지난 밤에서 NIGHT_EVERY달이 지났으면
-  if (ym(s) - (P.밤At ?? -99) >= NIGHT_EVERY && ym(s) - (P.마지막 ?? -99) <= 2) return { again: true };
+  if (ym(s) - (P.밤At ?? -99) >= (s.year > 2026 ? NIGHT_LATER : NIGHT_EVERY) && ym(s) - (P.마지막 ?? -99) <= 2) return { again: true };
   return null;
 }
 function touchScene(s) {

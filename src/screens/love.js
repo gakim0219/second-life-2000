@@ -251,7 +251,7 @@ function spouseCard(ctx, f) {
       h('button', { type: 'button', className: 'btn main', disabled: !time.ok, on: { click: () => { const r = love.familyTime(s); ctx.result(r); if (r.ok) ctx.refresh(); } } }, h('b', { text: '가족과 시간을 보낸다' }), h('span', { className: 'chip', text: '1칸' }), time.ok ? null : lock(time.why))),
     h('section', { className: 'stack' }, h('h3', { text: '아이들' }),
       f.자녀.length ? null : h('p', { className: 'sub', text: '아직 아이가 없습니다. 없어도 괜찮습니다.' }),
-      f.자녀.map((c, i) => h('div', { className: 'card stack lv-kid' }, h('div', { className: 'row between' }, h('b', { text: c.이름 }), h('span', { className: 'small num', text: `${c.나이}살` })), c.이름정함 ? null : nameForm(ctx, i, c))),
+      f.자녀.map((c, i) => h('div', { className: 'card stack lv-kid' }, h('div', { className: 'row between' }, h('b', { text: c.이름 }), h('span', { className: 'small num', text: [`${c.나이}살`, c.길].filter(Boolean).join(' · ') })), c.사이 ? h('p', { className: 'small sub', text: c.사이 }) : null, c.이름정함 ? null : nameForm(ctx, i, c))),
       h('div', { className: 'card stack' }, can.ok ? childInput : null,
         h('button', { type: 'button', className: 'btn', disabled: !can.ok, on: { click: () => { const r = love.haveChild(s, childInput.value); ctx.result(r); if (r.ok) ctx.refresh(); } } }, h('b', { text: '아이를 갖기로 한다' }), can.ok ? null : lock(can.why)))),
     f.자녀.length ? h('section', { className: 'stack' }, h('h3', { text: '교육비' }),
@@ -292,7 +292,7 @@ function familyScreen(ctx) {
     if (r.openInvest) { ctx.save(); ctx.go('invest', { tab: r.openInvest, cat: r.openInvest }).catch(() => ctx.back()); return; }
     ctx.refresh();
   };
-  const scenes = love.pendingScenes(s).filter((x) => ['부모', '가정', '자녀'].includes(x.kind) && x.id !== '집_고르기' && x.needName == null);
+  const scenes = love.pendingScenes(s).filter((x) => ['부모', '가정', '자녀', '자람'].includes(x.kind) && x.id !== '집_고르기' && x.needName == null);
   return h('div', { className: 'stack lv' }, head(ctx, '가족', h('button', { type: 'button', className: 'lv-link', text: '만남', on: { click: () => ctx.go('love') } })),
     h('div', { className: 'row between lv-status' }, slots(s), h('span', { className: 'small num lv-dim', text: `내 돈 ${won(s.cash)}` })),
     scenes.map((sc) => sceneCard(ctx, sc, onScene)),

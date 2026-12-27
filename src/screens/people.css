@@ -72,3 +72,4 @@
 /* 회귀노트 반년 표 */
 .rn-half li{grid-template-columns:1fr;gap:6px;align-items:start}.rn-half li>b{font-size:13.5px}
 .rn-pair>.rn-cap{display:block;grid-template-columns:none;margin-top:4px;font-size:11px;font-weight:700;color:#7a5a1c;border-top:1px dashed #d9cba8;padding-top:5px}.rn-pair>.rn-cap:first-child{margin-top:0;border-top:0;padding-top:0}
+.person-pic .young-tag{right:auto;left:10px;bottom:auto;top:10px}

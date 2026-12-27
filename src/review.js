@@ -4,6 +4,7 @@ import { stageOf, tierOf } from './rules.js';
 import { onMonth as coreOnMonth } from './core.js';
 import { eventById } from './events.js';
 import * as inv from './invest.js';
+import { SEOLLAL, CHUSEOK } from './school.js';
 import * as contest from './contest.js';
 import * as coding from './coding.js';
 import * as parents from './parents.js';
@@ -17,8 +18,6 @@ const ymOf = (s) => s.year * 100 + s.month;
 const no = (why, extra = {}) => ({ ok: false, why, ...extra });
 
 // ---------- 명절 용돈(설계 8) ----------
-const SEOLLAL = { 2000: 2, 2001: 1, 2002: 2, 2003: 2, 2004: 1, 2005: 2, 2006: 1, 2007: 2, 2008: 2, 2009: 1, 2010: 2, 2011: 2, 2012: 1, 2013: 2, 2014: 1, 2015: 2, 2016: 2, 2017: 1, 2018: 2, 2019: 2, 2020: 1, 2021: 2, 2022: 2, 2023: 1, 2024: 2, 2025: 1, 2026: 2 };
-const CHUSEOK = { 2000: 9, 2001: 10, 2002: 9, 2003: 9, 2004: 9, 2005: 9, 2006: 10, 2007: 9, 2008: 9, 2009: 10, 2010: 9, 2011: 9, 2012: 9, 2013: 9, 2014: 9, 2015: 9, 2016: 9, 2017: 10, 2018: 9, 2019: 9, 2020: 10, 2021: 9, 2022: 9, 2023: 9, 2024: 9, 2025: 10, 2026: 9 };
 const GIVERS = [['할머니', 0.4, 60], ['엄마', 0.35, 50], ['아빠', 0.25, 50]];
 const SCENE_GIFT = { 200101: 'sc_e6_newyear' }; // 이야기 장면이 이미 봉투를 주는 달은 겹쳐 주지 않는다
 export function giftBase(s) {
@@ -52,6 +51,7 @@ const DIV_TAX_US = 0.15;
 function rateOf(id, year) {
   const d = EXTRA.dividend[id]; if (!d) return null;
   if (year === 2026 && d.kind !== 'kr') return d.rate[2025] ?? null; // 2026년은 부분 값
+  if (year > 2026) return d.rate[2026] ?? d.rate[2025] ?? null; // 앞날은 마지막으로 아는 배당률을 그대로 쓴다
   return d.rate[year] ?? null;
 }
 function payDividends(s) {
@@ -164,7 +164,7 @@ const rowOf = (s, id) => {
 // q: 이름·옛 이름·티커. opts: {cat, market:'KOSPI'|'KOSDAQ', sort}. 전부 돌려준다. 자르는 것은 화면 몫.
 export function searchAssets(s, q = '', opts = {}) {
   const needle = String(q).trim().toLowerCase();
-  const ids = opts.cat ? inv.idsOf(opts.cat) : inv.allAssetIds();
+  const ids = inv.idsNow(s, opts.cat ?? null);
   let rows = ids.filter((id) => {
     const a = inv.assetOf(id);
     if (opts.market && !inv.marketOfNow(s, id).startsWith(opts.market)) return false;
@@ -186,6 +186,7 @@ export function assetDetail(s, id) {
   const notes = [];
   if (a.cat === '코인') notes.push('해외 시세를 원화로 환산한 값입니다.');
   if (r.ended) notes.push('10월 28일 이후 시세 없음');
+  else if (inv.memoryOver(s)) notes.push('기억이 끝난 뒤의 시세입니다. 지어낸 값이며 실제 회사의 앞날과 관계가 없습니다.');
   if (r.notice) notes.push(r.notice);
   const hints = hintsForAsset(s, id), own = hints.length ? null : inv.memoryHint(s, id);
   const series = inv.priceHistory(s, id, 120);
@@ -197,7 +198,7 @@ export function assetDetail(s, id) {
     holding: r.held > 0 ? { qty: r.held, avg: r.avg, ret: r.ret } : null,
     dividend: dividendInfo(s, id),
     foresee: inv.nextMonthHint(s, id),
-    memory: hints[0] ? { text: hints[0].text, clarity: hints[0].clarity } : own ? { text: own.text, clarity: own.clarity, star: own.star } : null,
+    memory: hints[0] ? { text: hints[0].text, clarity: hints[0].clarity } : own ? { text: own.text, clarity: own.clarity, star: own.star } : inv.memoryOver(s) && inv.guessHint(s, id) ? { text: inv.guessHint(s, id).text, clarity: '짐작' } : null,
   };
 }
 

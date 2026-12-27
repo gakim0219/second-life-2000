@@ -62,7 +62,7 @@ function pickOne(s, tag) {
   // 이미 시작한 이어지는 이야기가 먼저 나온다. 한 번 나온 적 있는 이야기는 뒤로 밀린다.
   // 곧 끝나는 시대의 이야기는 앞으로 당긴다.
   const left = schoolLeft(s), now = s.year * 100 + s.month, soon = (e) => (e.when?.to ? e.when.to - now < 100 : e.when?.year === s.year);
-  const p = init(s), weight = (e) => (e.w ?? 1) * (e.arc && e.arc[1] > 1 ? (left != null && left <= 14 ? 9 : 3) : 1) * (soon(e) ? 2.5 : 1) * (p.last[e.id + seqOf(s, e)] != null ? 0.3 : 1);
+  const p = init(s), weight = (e) => (e.w ?? 1) * (e.arc && e.arc[1] > 1 ? (left != null && left <= 14 ? 9 : 3) : 1) * (soon(e) ? 2.5 : 1) * (p.last[e.id + seqOf(s, e)] != null ? (s.year > 2026 ? 0.05 : 0.3) : 1);
   let x = roll(s, `pick${tag}`) * list.reduce((a, e) => a + weight(e), 0);
   for (const e of list) { x -= weight(e); if (x <= 0) return e; }
   return list[list.length - 1];
@@ -88,7 +88,7 @@ function drawLife(s) {
   if (roll(s, 'life') >= (s.partner ? 0.68 : 0.6)) return null;
   const lanes = [['연애', s.partner ? 3 : 2.5], ['소비', 1.6], ['사람', 1.8]].map(([l, w]) => [candidates(s, l), w]).filter(([l]) => l.length); if (!lanes.length) return null;
   let r = roll(s, 'lifeLane') * lanes.reduce((a, [, w]) => a + w, 0), list = lanes[0][0]; for (const [l, w] of lanes) { list = l; r -= w; if (r <= 0) break; }
-  const p = init(s), weight = (e) => (e.w ?? 1) * (e.months ? 3 : 1) * (e.arc && e.arc[1] > 1 ? 3 : 1) * (p.last[e.id] != null ? 0.3 : 1);
+  const p = init(s), weight = (e) => (e.w ?? 1) * (e.months ? 3 : 1) * (e.arc && e.arc[1] > 1 ? 3 : 1) * (p.last[e.id] != null ? (s.year > 2026 ? 0.05 : 0.3) : 1);
   let x = roll(s, 'lifePick') * list.reduce((a, e) => a + weight(e), 0); for (const e of list) { x -= weight(e); if (x <= 0) return e; } return list.at(-1);
 }
 // 회사를 접고 새로 차리면 앞 회사에서 이어지던 이야기는 거기서 끝난다.
@@ -105,7 +105,7 @@ const moves = (id) => [eventById(id)?.effect?.set].flat().some((f) => ['군입�
 // 달마다 core가 정해진 이야기를 넣은 뒤에 부른다. 새로 넣은 id 목록을 돌려준다.
 export function draw(s) {
   const st = stageOf(s);
-  if (s.ended || !['대학', '사회인'].includes(st)) return [];
+  if (s.ended || s.quiet || !['대학', '사회인'].includes(st)) return []; // quiet: 한 계절씩 보낼 때 건너뛰는 달. 가벼운 이야기는 뽑지 않는다
   const p = init(s); freshBiz(s, p); if (s.queue.some(moves)) return [];
   const had = s.queue.filter((id) => eventById(id)?.choices?.length).length;
   let want = had >= 2 ? 0 : had === 1 ? (roll(s, 'more') < 0.3 ? 1 : 0) : p.quiet > 0 || roll(s, 'draw') < (st === '대학' ? 0.95 : 0.85) ? 1 : 0;

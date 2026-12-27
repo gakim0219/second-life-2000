@@ -1,4 +1,5 @@
 // 인물 시트, 만난 사람 목록, 수집. 학교 인물 이름·소속은 design/04~06 표에서 뽑았다(규칙 쪽에 표가 없다).
+import { endYear } from '../future.js';
 import { friendInfo, learnedNow } from '../friends.js';
 import { profileOf, profileLearned } from '../profiles.js';
 import { h, won, photo, fullPhoto, hasPhoto } from '../ui.js';
@@ -14,7 +15,7 @@ import { contestState } from '../contest.js';
 import { albumOf, milestonesOf } from '../events.js';
 import { newsScrap, visibleHints, pastMemories } from '../paper.js';
 import { regressionNote, noteYears, halfNote, HALF_FROM, DISCLAIMER } from '../invest.js';
-import { kinCard } from './common.js';
+import { kinCard, youngTag } from './common.js';
 import { crushSection } from './love.js';
 import { meet as crushMeet, otherSchool, studentsAt, homeSchool } from '../crush.js';
 import { groups as actionGroups } from '../activities.js';
@@ -220,7 +221,7 @@ function renderPerson(ctx, { id, here = false } = {}) {
   const named = known || !!loved;
   return h('div', { className: 'person' },
     h('button', { className: 'nav-back', on: { click: () => ctx.back() } }, '‹ 돌아가기'),
-    h('div', { className: `person-pic${s.rift?.[id] ? ' cold' : ''}` }, pic ?? h('b', { text: named ? [...nameOf(id)][0] : '?' })),
+    h('div', { className: `person-pic${s.rift?.[id] ? ' cold' : ''}` }, pic ?? h('b', { text: named ? [...nameOf(id)][0] : '?' }), pic && !isParent(id) && !isSis(id) ? youngTag(s, id) : null),
     h('div', { className: 'panel person-card stack' },
       h('div', { className: 'stack person-head' },
         h('div', { className: 'person-title' }, h('div', { className: 'person-name' }, h('h1', { text: named ? (isSis(id) ? sisName(s) : nameOf(id)) : '처음 보는 얼굴' }), mateMark(s, id), named ? detailBtn(ctx, s, id) : null),
@@ -372,7 +373,7 @@ function renderPeople(ctx) {
 let albumTab = '이야기';
 let albumMore = 40;
 let newsYear = null;
-const yearOfGoal = (s) => { const left = homeBrief(s).monthsLeft; return left <= 0 ? '이번 달이 마지막 달이다.' : `2026년 12월까지 ${Math.floor(left / 12)}년 ${left % 12}개월 남았다.`; };
+const yearOfGoal = (s) => { const left = homeBrief(s).monthsLeft; return left <= 0 ? '이번 달이 마지막 달이다.' : `${endYear(s)}년 12월까지 ${Math.floor(left / 12)}년 ${left % 12}개월 남았다.`; };
 // 규칙 쪽에 목표 모듈이 없어 지금 상태에서 보이는 것만 모은다.
 function goalsOf(s) {
   const out = [];

@@ -1,4 +1,5 @@
 // 대학원: 석사 2년, 박사 4년. 논문을 쌓고 심사를 받는다. 순수 함수, DOM 없음. 설계: design/19.
+import { endYear } from './future.js';
 import { stageOf, tierOf, raise } from './rules.js';
 import { inArmy } from './school.js';
 import { onMonth as coreOnMonth } from './core.js';
@@ -43,7 +44,7 @@ const nextMarch = (m) => { const y = Math.floor(m / 12), x = m % 12; return x < 
 export function enter(s, deg = '석사') {
   const c = canEnter(s, deg); if (!c.ok) return c;
   const g = init(s), at = stageOf(s) === '사회인' ? nextMarch(mon(s)) : Math.max(mon(s) + 1, gradMonth(s));
-  if (at > 2026 * 12 + 11) return no('다음 입학은 2027년 3월입니다. 이 이야기는 2026년 12월에 끝납니다.');
+  if (at > endYear(s) * 12 + 11) return no(`다음 입학은 ${endYear(s) + 1}년 3월입니다. 그 전에 이야기가 한 번 끝납니다.`);
   g.next = { deg, at }; if (s.job?.next) cancelJob(s); if (s.free) delete s.free.want;
   return { ok: true, at, text: `${deg} 과정 합격 통지를 받았다. ${Math.floor(at / 12)}년 ${(at % 12) + 1}월부터 연구실로 나간다.` };
 }

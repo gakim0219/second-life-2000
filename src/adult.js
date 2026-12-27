@@ -30,16 +30,19 @@ import coupleEvents from '../data/events_couple.js';
 import spendEvents from '../data/events_spend.js';
 import leisureEvents from '../data/events_leisure.js';
 import peopleEvents from '../data/events_people.js';
+import laterEvents from '../data/events_later.js';
+import laterEvents2 from '../data/events_later2.js';
+import * as later from './later.js';
 import * as meets from './meets.js';
 import { monthly as hobbyMonth } from './hobbies.js';
 import * as romance from './romance.js';
 import * as shop from './shop.js';
-export { job, grad, free, laneOf, romance, shop, meets };
+export { job, grad, free, laneOf, romance, shop, meets, later };
 // 대표로 일하는 이야기. 회장으로 물러난 뒤에는 나오지 않는다(물러난 뒤의 이야기는 events_biz3.js가 가린다).
 const running = (list) => list.map((e) => (e.pool === '창업' ? { ...e, when: { ...e.when, biz: { ...e.when?.biz, retired: false } } } : e));
-export const ADULT_EVENTS = [...careerEvents, ...workEvents, ...workEvents2, ...lifeEvents, ...taesanEvents, ...sillaEvents, ...campusEvents, ...gradEvents, ...freeEvents, ...running(bizEvents), ...running(bizEvents2), ...bizEvents3, ...lifeEvents2, ...shopEvents, ...loveEvents, ...coupleEvents, ...spendEvents, ...leisureEvents, ...peopleEvents];
+export const ADULT_EVENTS = [...careerEvents, ...workEvents, ...workEvents2, ...lifeEvents, ...taesanEvents, ...sillaEvents, ...campusEvents, ...gradEvents, ...freeEvents, ...running(bizEvents), ...running(bizEvents2), ...bizEvents3, ...lifeEvents2, ...shopEvents, ...loveEvents, ...coupleEvents, ...spendEvents, ...leisureEvents, ...peopleEvents, ...laterEvents, ...laterEvents2];
 // review.install() 뒤에 부른다. 월급이 이달 내역에 들어가려면 투자 모듈이 내역을 새로 연 다음이어야 한다.
-export function install() { job.install(); grad.install(); free.install(); army.install(); link(); romance.link(); shop.link(); meets.link(); onMonth(meets.monthly); onMonth(hobbyMonth); onMonth(staffLeaves); onMonth(bossLoad); onMonth(shop.monthly); onMonth(pruneLove); }
+export function install() { job.install(); grad.install(); free.install(); army.install(); link(); romance.link(); shop.link(); meets.link(); onMonth(meets.monthly); onMonth(hobbyMonth); onMonth(staffLeaves); onMonth(bossLoad); onMonth(shop.monthly); onMonth(pruneLove); onMonth(later.monthly); }
 
 // 회사를 이끄는 사람의 한 달 피로. 회사가 클수록 무겁고, 회장으로 물러나면 없다.
 export function bossLoad(s) { const l = [s.company, s.company2].filter((c) => c && !c.retired); if (l.length && !inArmy(s)) addStress(s, 13 + Math.max(...l.map((c) => c.stage)) * 2 + (l.some((c) => c.crisis) ? 6 : 0)); }

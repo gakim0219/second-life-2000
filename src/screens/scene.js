@@ -8,7 +8,7 @@ import { beatsOf, choicesOf, choose, eventById, sceneEvent } from '../events.js'
 import { effectText } from '../rules.js';
 import * as love from '../love.js';
 import { storyPlaceOf } from '../activities.js';
-import { backdrop, portrait, whoName, advance, deferScenes, storyBg, mePic, kinOf, kinCard } from './common.js';
+import { backdrop, portrait, whoName, advance, deferScenes, storyBg, youngTag, whoId, mePic, kinOf, kinCard } from './common.js';
 
 const statCond = (w) => !!w && (w.tier || w.statMin);
 const GLYPH = { bold: '➜', quiet: '…', heart: '♥', insight: '✦', skip: '↷' };
@@ -24,7 +24,7 @@ function loadScene(ctx, params) {
   }
   const sc = love.pendingScenes(s).find((x) => x.id === params.love); if (!sc) return null;
   const list = (sc.choices ?? []).map((c, i) => ({ i, label: c.label, ok: c.ok !== false, why: c.why, cost: c.cost, tone: sc.kind === '연애' ? 'rose' : '' }));
-  return { title: sc.title, who: sc.who, look: sc.look ?? null, text: sc.text, beats: beatsOf(sc), choices: list, had: list.length > 0, needName: sc.needName, pick: (i, name) => {
+  return { title: sc.title, who: sc.who, bg: sc.bg, look: sc.look ?? null, text: sc.text, beats: beatsOf(sc), choices: list, had: list.length > 0, needName: sc.needName, pick: (i, name) => {
     if (sc.needName != null && name) return love.nameChild(s, sc.needName, name); // 이름을 지으면 장면이 그대로 끝난다
     return love.chooseScene(s, sc.id, i);
   } };
@@ -43,8 +43,8 @@ function scene(ctx, params) {
   const showFrom = Math.max(0, meets), st = stageOf(s);
   let i = 0, result = null, chosen = null, resultFx = '';
   const hasCard = d.who && d.who !== '부모님' && !d.look; // 검은 화면·호텔 장면은 인물 사진 없이 글과 대사만
-  const card = (pic, label) => h('div', { className: 'portrait-wrap' }, h('div', { className: 'portrait' }, pic), label ? h('span', { className: 'nametag', text: label }) : null);
-  const mainCard = hasCard ? card(portrait(d.who, st), name) : null;
+  const card = (pic, label, tag = null) => h('div', { className: 'portrait-wrap' }, h('div', { className: 'portrait' }, pic, tag), label ? h('span', { className: 'nametag', text: label }) : null);
+  const mainCard = hasCard ? card(portrait(d.who, st), name, youngTag(s, whoId(d.who))) : null;
   const stageEl = h('div', { className: 'sc-stage' });
   const box = h('div', { className: 'sc-low' });
   const dots = d.beats.length > 1 && d.beats.length <= 8 ? h('span', { className: 'sc-dots', 'aria-hidden': 'true' }, d.beats.map(() => h('i'))) : null;

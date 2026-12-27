@@ -3,6 +3,7 @@
 // 값이 빈 달의 가격은 만들지 않는다. 빈 달은 '거래정지', 첫 값 전은 '미상장'.
 // 마지막 값 뒤: 자료에 폐지로 적힌 종목은 '상장폐지'(0원), 합병 종목은 '합병'(마지막 거래가 현금 정산), 표기가 없으면 '거래정지'(마지막 거래가 평가).
 import { tierOf, stageOf, raise, addStress } from './rules.js';
+import { extend, guess } from './future.js';
 import { krNum } from './num.js';
 import EXTRA from '../data/market/extra.js';
 
@@ -34,7 +35,7 @@ export const CATEGORIES = [
 ];
 // 투자 탭 묶음(초안 4.1). 내 자산, 결산, 계좌 준비는 화면에서 앞뒤로 붙인다.
 export const MENU = { 금융: ['예금', '적금', '국내주식', '해외주식', 'ETF', '채권', '외화', '선물', '코인'], 실물: ['부동산', '해외부동산', '토지'] };
-export const DISCLAIMER = '실제 기업·지수 이름을 쓴 역사 시뮬레이션입니다. 해당 기업과 관계없고 투자 조언이 아닙니다.';
+export const DISCLAIMER = '실제 기업·지수 이름을 쓴 역사 시뮬레이션입니다. 2026년 11월부터의 시세는 실제가 아니라 지어낸 값입니다. 해당 기업과 관계없고 투자 조언이 아닙니다.';
 const HOUSE = ['부동산', '해외부동산'];
 const KR_COIN_OPEN = { btc: 201309, eth: 201603, xrp: 201705, doge: 202102 }; // 국내 첫 원화 거래 달(문서 2.0)
 const CCY = { USD: ['usd', 1], JPY: ['jpy100', 0.01], EUR: ['eur', 1], GBp: ['gbp', 0.01], CHF: ['chf', 1], HKD: ['hkd', 1], DKK: ['dkk', 1] };
@@ -112,10 +113,12 @@ export function loadMarket(obj) {
 }
 const summaryOfLoad = (m) => ({ months: m.n, from: m.x[0], to: m.x[m.n - 1], assets: m.assets.size });
 
-// 이번 달 위치. 자료가 끝난 뒤(2026-11~)는 마지막 달 값을 쓰고 ended=true(기억이 끝난 달)
+// 이번 달 위치. 자료가 끝난 뒤(2026-11~)는 인생마다 다른 앞날(future.js)을 이어 붙인다. m.n은 기억이 끝나는 달, m.N은 만들어 둔 끝.
 function pos(s) {
   const m = need(); const raw = (s.year - m.y0) * 12 + (s.month - m.m0);
-  return { i: Math.min(raw, m.n - 1), raw, ended: raw > m.n - 1 };
+  if (raw > m.n - 1 && s.year === 2026) return { i: m.n - 1, raw, ended: true }; // 2026-11~12는 기억이 끝난 달: 마지막 값에 멈춰 있다
+  if (raw > m.n - 1 && (m.N == null || (s.seed != null && m.seed !== s.seed))) extend(m, s.seed ?? m.seed ?? 1);
+  const N = m.N ?? m.n; return { i: Math.min(raw, N - 1), raw, ended: raw > N - 1 };
 }
 const ccyRate = (ccy, i) => {
   if (ccy === 'KRW') return 1; const c = CCY[ccy]; if (!c) return null;
@@ -219,15 +222,17 @@ export function quote(s, id) {
   if (!g.ok) why = g.why; else if (st !== '정상') why = st === '미상장' ? (HOUSE.includes(a.cat) ? '아직 분양 전입니다.' : '아직 거래가 시작되지 않았습니다.') : st === '거래정지' ? '거래정지 중입니다.' : st === '합병' ? '합병으로 거래가 끝났습니다.' : '상장폐지되어 거래할 수 없습니다.'; else if (!ok) why = '가격이 없습니다.';
   // 마지막 거래 달의 안내. 그 달이 되어야만 보인다.
   let notice = null;
-  if (i === a.last && a.last < need().n - 1 && st === '정상' && !ended) {
+  if (i === a.last && a.last < (need().N ?? need().n) - 1 && a.last !== need().n - 1 && st === '정상' && !ended) {
     if (a.merged != null) notice = '합병으로 이번 달이 마지막 거래입니다. 남은 주식은 다음 달 이번 달 값으로 현금 정산됩니다.';
     else if (a.delisted) notice = '정리매매 중입니다. 이번 달이 팔 수 있는 마지막 달입니다.';
   }
   return { id, name: nameAt(a, i), oldNames: pastNames(a, i), ticker: a.ticker, market: marketAt(a, i), cat: a.cat, sector: a.sector, status: st, price, prev, change: !ended && price && prev ? price / prev - 1 : null, tradable: g.ok && ok, why, need: g.need ?? null, notice, ended, ccy: a.ccy, native: a.series[i] ?? null };
 }
+// 앞날에 새로 생기는 회사는 상장한 달부터 목록에 나온다.
+export const idsNow = (s, cat = null) => { const { i } = pos(s), ids = cat ? need().cats[cat] ?? [] : [...need().assets.keys()]; return ids.filter((id) => { const a = asset(id); return !a.future || (a.first <= i && (i <= a.last || s.portfolio?.pos?.[id])); }); };
 export function listAssets(s, cat) {
   const p = init(s);
-  return (need().cats[cat] ?? []).map((id) => ({ ...quote(s, id), held: p.pos[id]?.qty ?? 0 }));
+  return idsNow(s, cat).map((id) => ({ ...quote(s, id), held: p.pos[id]?.qty ?? 0 }));
 }
 export function priceOf(s, id) { const a = asset(id); return a ? priceAt(a, pos(s).i) : null; }
 export function priceOfAt(id, year, month) { const a = asset(id), m = need(); return a ? priceAt(a, (year - m.y0) * 12 + (month - m.m0)) : null; }
@@ -672,7 +677,7 @@ export function onMonth(s) {
 }
 function rentOf(a, year) {
   const ys = Object.keys(a.rent ?? {}).map(Number).sort((x, y) => x - y); if (!ys.length || year < ys[0]) return 0;
-  const y = ys.filter((v) => v <= year).pop(); return won(a.rent[y]) * 10000; // 월세는 만 원에서 끊는다.
+  const y = ys.filter((v) => v <= year).pop(); return won(a.rent[y] * 1.02 ** Math.max(0, year - 2026)) * 10000; // 월세는 만 원에서 끊는다.
 }
 // ---------- 순자산·요약 ----------
 export function portfolio(s) {
@@ -683,7 +688,7 @@ export function portfolio(s) {
     const unit = st === '상장폐지' ? 0 : priceAt(a, i, true) ?? 0, value = won(h.qty * unit);
     parts[a.cat] += value; holdings.push({ id, name: nameAt(a, i), cat: a.cat, qty: h.qty, cost: h.cost, avg: h.qty > 0 ? h.cost / h.qty : 0, ret: h.cost > 0 ? value / h.cost - 1 : null, value, status: st, living: !!p.living[id], loan: p.loans[id]?.principal ?? 0 });
     if (st === '거래정지') warnings.push('거래정지 종목 보유');
-    if (i === a.last && a.last < need().n - 1 && a.delisted) warnings.push('정리매매 종목 보유');
+    if (i === a.last && a.last < (need().N ?? need().n) - 1 && a.delisted) warnings.push('정리매매 종목 보유');
   }
   if (p.fut) { parts.선물 = p.fut.account; if (p.fut.account < p.fut.margin * 0.8) warnings.push('마진콜 근접'); }
   const debt = Object.values(p.loans).reduce((t, l) => t + l.principal + l.unpaid, 0) + p.taxDue;
@@ -734,6 +739,9 @@ export function memoryHint(s, id) {
 }
 
 // 지능 6구간부터: 다음 달 시세 방향. 7구간은 크기까지. 시세 끝(2026.10) 뒤에는 없다.
+// 기억이 끝난 뒤의 짐작. 틀릴 수 있다.
+export function guessHint(s, id) { const { i } = pos(s); return guess(need(), s.seed ?? 1, id, i, tierOf(s.stats?.지능 ?? 0)); }
+export const memoryOver = (s) => pos(s).raw >= need().n;
 export function nextMonthHint(s, id) {
   const a = asset(id); if (!a) return null; const m = need(), { i } = pos(s);
   const tier = tierOf(s.stats?.지능 ?? 0); if (tier < 6 || i >= m.n - 1 || i < a.first) return null;

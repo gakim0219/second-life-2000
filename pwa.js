@@ -1,12 +1,20 @@
-// 오프라인 준비 상태를 작은 알림으로 보여 주고, 새 버전이 받아지면 적용 단추를 낸다.
+// 오프라인 준비 상태를 작은 알림으로 보여 준다. 새 버전은 게임을 열 때 아직 아무것도 누르지 않았으면 바로 적용하고, 하던 중이면 적용 단추를 낸다.
 (() => {
   if (!('serviceWorker' in navigator)) return;
   const box = document.getElementById('pwa'), text = box.firstElementChild, btn = box.lastElementChild;
-  let timer = 0, waiting = null, claimed = false; const first = !navigator.serviceWorker.controller;
+  let timer = 0, reg = null, claimed = false, touched = false, reloaded = false; const first = !navigator.serviceWorker.controller;
   const show = (t, ms) => { text.textContent = t; box.hidden = false; clearTimeout(timer); if (ms) timer = setTimeout(() => { box.hidden = true; }, ms); };
-  const offer = (w) => { waiting = w; btn.hidden = false; show('새 버전을 받았습니다.'); };
-  btn.addEventListener('click', () => { waiting?.postMessage('skip'); });
-  let reloaded = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { capture: true, once: true });
+  // 기다리는 버전은 뒤에서 더 새 것으로 바뀔 수 있으므로 누르는 때의 reg.waiting에 알린다.
+  // 몇 초가 지나도 바뀌지 않으면 등록을 지우고 새로 연다. 받아 둔 파일과 저장한 게임은 그대로 남는다.
+  let applying = false;
+  const apply = () => {
+    if (applying) return; applying = true; btn.hidden = true; show('새 버전을 적용하는 중');
+    reg?.waiting?.postMessage('skip');
+    setTimeout(async () => { if (reloaded) return; if (navigator.onLine === false) { applying = false; btn.hidden = false; show('인터넷이 될 때 다시 눌러 주세요.'); return; } reloaded = true; await reg?.unregister?.().catch(() => {}); location.reload(); }, 5000);
+  };
+  const offer = () => { if (!touched) { apply(); return; } btn.hidden = false; show('새 버전을 받았습니다.'); };
+  btn.addEventListener('click', apply);
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (first && !claimed) { claimed = true; return; } if (!reloaded) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.addEventListener('message', (e) => {
     const m = e.data; if (!m?.sl) return;
@@ -23,12 +31,12 @@
     const mo = new MutationObserver(() => { if (ok()) { mo.disconnect(); res(); } });
     mo.observe(app, { childList: true, subtree: true, characterData: true }); setTimeout(res, 20000);
   });
-  booted.then(() => navigator.serviceWorker.register('sw.js')).then((reg) => {
-    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing; if (!w) return;
-      w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller && !first) offer(w); });
-    });
+  const watch = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller && !first) offer(); });
+  booted.then(() => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })).then((r) => {
+    reg = r; if (reg.waiting && navigator.serviceWorker.controller) offer();
+    watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
+    // 홈 화면 앱은 내렸다 올려도 새로 열리지 않는다. 다시 보일 때마다(5분에 한 번까지) 새 버전을 찾는다.
+    let last = Date.now(); document.addEventListener('visibilitychange', () => { if (document.hidden || Date.now() - last < 300000) return; last = Date.now(); reg.update().catch(() => {}); });
     navigator.storage?.persist?.();
   }).catch(() => {});
 })();

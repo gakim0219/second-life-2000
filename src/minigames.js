@@ -122,10 +122,124 @@ export function music({ lv, ease = 0, seed = 1 }) {
   return g;
 }
 
-// rule: 화면에 적는 방법. low: 작을수록 좋은 기록. unit: 기록 뒤에 붙는 말. foe: 함께 한 사람의 기록(고르게 흔들리는 0~1 r).
+// ───────── 달리기: 누르면 빨라지고 떼면 숨을 고른다. 언덕에서는 숨이 더 든다 ─────────
+const clockText = (v) => { const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), s = v % 60; return `${h ? `${h}시간 ` : ''}${m ? `${m}분 ` : ''}${s}초`; };
+export const RUNS = [['1km', 1, 340], ['5km', 5, 335], ['10km', 10, 330], ['하프', 21.0975, 335], ['풀코스', 42.195, 345]];
+export function running({ lv, ease = 0, seed = 1 }) {
+  const R = rng(seed), [name, km, pace] = at(RUNS, lv), D = at([17, 19, 21, 23, 25], lv), PAR = D / 0.8, HILL = at([0, 0.25, 0.35, 0.45, 0.55], lv), ph = R() * 6, SAFE = 0.72 + ease * 0.25;
+  const g = { kind: 'run', phase: 'run', t: 0, d: 0, D, v: 0.4, breath: 100, hold: false, done: false, slope: 0, km, name, msg: '누르면 빨라지고, 떼면 숨을 고릅니다.' };
+  g.hillAt = (d) => HILL * Math.sin(d * 0.75 + ph) * Math.min(1, d / 2);
+  let tired = 0;
+  g.press = () => { g.hold = true; }; g.release = () => { g.hold = false; };
+  g.step = (dt) => {
+    if (g.done) return; const k = dt / 1000; g.t += dt;
+    if (g.phase === 'end') { if (g.t - g.endAt > 700) g.done = true; return; }
+    g.slope = Math.cos(g.d * 0.75 + ph) * HILL; const push = g.hold && tired <= 0; tired -= k;
+    g.v += (push ? 0.55 : -0.5) * k; g.v = Math.max(tired > 0 ? 0.3 : 0.4, Math.min(1.25, g.v));
+    g.breath = Math.max(0, Math.min(100, g.breath - (g.v + g.slope * 0.45 - SAFE) * (g.v > SAFE - g.slope * 0.45 ? 62 : 34) * k));
+    if (g.breath <= 0 && tired <= 0) { tired = 3.2; g.v = 0.3; }
+    g.phase = tired > 0 ? 'tired' : 'run'; g.msg = tired > 0 ? '숨이 찼다. 잠시 걷는다.' : g.slope > 0.18 ? '오르막이다. 숨을 아끼세요.' : g.breath < 30 ? '숨이 가쁘다. 떼세요.' : '누르면 빨라지고, 떼면 숨을 고릅니다.';
+    g.d += g.v * (1 - g.slope * 0.25) * k;
+    if (g.d >= D) { g.phase = 'end'; g.endAt = g.t; g.ratio = g.t / 1000 / PAR; g.msg = '결승선을 지났다!'; }
+  };
+  g.result = () => { const v = Math.round(km * pace * g.ratio); return { score: Math.round(clamp(1 - (g.ratio - 0.95) * 1.5, 0.1) * 100), value: v, detail: `${name} ${clockText(v)}` }; };
+  return g;
+}
+
+// ───────── 수영: 왼쪽과 오른쪽을 박자에 맞춰 번갈아 젓고, 숨이 줄면 숨을 쉰다 ─────────
+export const SWIMS = [['25m', 25, 1.7], ['50m', 50, 1.4], ['1km', 1000, 1.45], ['100m', 100, 1], ['3km 바다', 3000, 1.6]];
+export function swimming({ lv, ease = 0, seed = 1 }) {
+  const R = rng(seed), [name, m, pace] = at(SWIMS, lv), N = at([22, 25, 28, 32, 36], lv), BEAT = at([780, 720, 670, 620, 580], lv), GOOD = at([190, 170, 150, 135, 120], lv) * (1 + ease), USE = at([10, 11.5, 13, 14.5, 16], lv) * (1 - ease * 0.4), PAR = N * BEAT;
+  const g = { kind: 'swim', phase: 'swim', t: 0, all: 0, d: 0, N, beat: BEAT, side: 0, air: 100, last: null, strokes: 0, done: false, wave: 0, msg: '고리가 닫힐 때 왼쪽, 오른쪽을 번갈아 누르세요.' };
+  g.press = (i) => {
+    if (g.phase !== 'swim') return;
+    if (i === 1) { g.last = g.air < 60 ? 'breath' : 'early'; if (g.air >= 60) g.t = Math.min(g.t, 0) - 200; g.air = 100; g.msg = g.last === 'breath' ? '숨을 쉬었다.' : '아직 숨이 남았다. 조금 느려졌다.'; return; }
+    if (g.strokes && g.t < BEAT * 0.35) return;
+    const right = i === g.side * 2, off = Math.abs(g.t - BEAT), q = !right ? 0.25 : !g.strokes || off <= GOOD ? 1 : clamp(1 - (off - GOOD) / (BEAT * 0.4), 0.25);
+    g.d += q; g.strokes += 1; g.air = Math.max(0, g.air - USE); g.last = !right ? 'wrong' : q === 1 ? 'best' : 'good'; g.msg = !right ? '같은 팔을 저었다.' : g.air < 35 ? '숨이 모자란다. 가운데를 누르세요.' : q === 1 ? '물을 잘 밀었다.' : '박자가 어긋났다.';
+    if (right) g.side = 1 - g.side; g.t = 0;
+    if (g.air <= 0) { g.phase = 'gasp'; g.msg = '물을 먹었다. 잠시 쉰다.'; }
+  };
+  g.release = () => {};
+  g.step = (dt) => {
+    if (g.done) return; g.t += dt;
+    if (g.phase === 'end') { if (g.t > 700) g.done = true; return; }
+    g.all += dt; g.wave = lv === 5 ? Math.sin(g.all / 700 + seed) : 0; g.d += 0.0001 * dt; // 가만히 있어도 물살을 따라 조금씩 간다
+    if (g.phase === 'gasp' && g.t > 1500) { g.phase = 'swim'; g.air = 70; g.t = 0; }
+    if (g.d >= N || g.all > 70000) { g.phase = 'end'; g.t = 0; g.ratio = (g.all / PAR) * (N / Math.max(1, Math.min(N, g.d))); g.msg = '벽을 짚었다!'; }
+  };
+  void R; g.result = () => { const v = Math.round(m * pace * Math.min(4, g.ratio)); return { score: Math.round(clamp(1 - (g.ratio - 0.95) * 1.4, 0.1) * 100), value: v, detail: `${name} ${clockText(v)}` }; };
+  return g;
+}
+
+// ───────── 요리: 재료 순서를 외워 넣고, 알맞을 때 불을 끈다. 두 접시를 만든다 ─────────
+export const FOODS = [['당근', '🥕'], ['달걀', '🥚'], ['토마토', '🍅'], ['고추', '🌶️']], DISHES = 2;
+export function cooking({ lv, ease = 0, seed = 1 }) {
+  const R = rng(seed), LEN = lv + 2, SHOW = at([800, 740, 680, 620, 570], lv) * (1 + ease), HEAT = at([3000, 2700, 2400, 2150, 1950], lv), ZONE = at([0.1, 0.09, 0.08, 0.07, 0.06], lv) * (1 + ease);
+  const g = { kind: 'cook', phase: 'show', t: -500, dish: 0, list: [], put: [], heat: 0, zone: ZONE, target: 0.75, done: false, points: [], last: null, msg: '' };
+  const plate = () => { g.list = []; while (g.list.length < LEN) { const n = Math.floor(R() * 4); if (n !== g.list.at(-1)) g.list.push(n); } g.put = []; g.phase = 'show'; g.t = -500; g.heat = 0; g.target = 0.62 + R() * 0.22; g.msg = '넣는 순서를 외우세요.'; };
+  plate();
+  g.showing = () => { const i = Math.floor(g.t / SHOW); return g.phase === 'show' && g.t >= 0 && i < LEN && g.t % SHOW < SHOW * 0.82 ? i : -1; };
+  const finish = () => { const order = g.put.filter((x, i) => x === g.list[i]).length / LEN, off = Math.abs(g.heat - g.target), fire = off <= ZONE ? 1 : clamp(1 - (off - ZONE) / 0.3); g.points.push(order * 60 + fire * 40); g.last = Math.round(g.points.at(-1)); g.phase = 'plate'; g.t = 0; g.msg = fire === 1 ? '불을 딱 맞게 껐다.' : g.heat > g.target ? '조금 탔다.' : '조금 덜 익었다.'; };
+  g.press = (i) => {
+    if (g.phase === 'put') { g.put.push(i); g.last = g.list[g.put.length - 1] === i; g.msg = g.last ? '맞다.' : `순서가 달랐다. ${FOODS[g.list[g.put.length - 1]][0]} 차례였다.`; if (g.put.length >= LEN) { g.phase = 'heat'; g.t = -500; g.msg = '노란 칸에 오면 아무 단추나 눌러 불을 끄세요.'; } } else if (g.phase === 'heat' && g.t > 100) finish();
+  };
+  g.release = () => {};
+  g.step = (dt) => {
+    if (g.done) return; g.t += dt;
+    if (g.phase === 'show' && g.t >= LEN * SHOW) { g.phase = 'put'; g.t = 0; g.msg = '본 순서대로 넣으세요.'; }
+    else if (g.phase === 'heat') { g.heat = clamp(g.t / HEAT); if (g.heat >= 1) finish(); }
+    else if (g.phase === 'plate' && g.t > 1300) { g.dish += 1; if (g.dish >= DISHES) g.done = true; else plate(); }
+  };
+  g.result = () => { const v = Math.round(g.points.reduce((a, b) => a + b, 0) / DISHES); return { score: v, value: v, detail: `두 접시 ${v}점` }; };
+  return g;
+}
+
+// ───────── 사진: 지나가는 것이 네모 안에 들어올 때 찍는다. 4레벨부터는 초점도 본다 ─────────
+export const SHOTS = 6, SUBJECTS = ['🐦', '🚲', '🎈', '🐈', '🦋', '🐕'];
+export function photoing({ lv, ease = 0, seed = 1 }) {
+  const R = rng(seed), PASS = at([2700, 2350, 2050, 1800, 1600], lv), WIDE = 0.2 * (1 + ease);
+  const g = { kind: 'photo', phase: 'wait', t: 0, n: 0, x: -0.2, y: 0.5, focus: 1, needFocus: lv >= 4, points: [], last: null, done: false, msg: '네모 한가운데에 올 때 찍으세요.' };
+  let wait = 0, dir = 1, bend = 0, ph = 0;
+  const next = () => { g.phase = 'wait'; g.t = 0; wait = 450 + R() * 900; dir = R() < 0.5 ? 1 : -1; bend = lv >= 3 ? (R() * 2 - 1) * 0.13 : 0; ph = R() * 6; g.y = 0.38 + R() * 0.24; g.who = SUBJECTS[(g.n + seed) % SUBJECTS.length]; g.x = -0.2; };
+  next();
+  const score = (p) => { g.points.push(p); g.last = Math.round(p); g.phase = 'shot'; g.t = 0; g.msg = p >= 85 ? '딱 그 순간이다!' : p >= 50 ? '괜찮게 나왔다.' : p > 0 ? '조금 어긋났다.' : '놓쳤다.'; };
+  g.press = () => { if (g.phase !== 'pass') return; score(clamp(1 - Math.max(0, Math.abs(g.x - 0.5) - 0.02) / WIDE) * (g.needFocus ? 0.55 + 0.45 * g.focus : 1) * 100); };
+  g.release = () => {};
+  g.step = (dt) => {
+    if (g.done) return; g.t += dt;
+    if (g.phase === 'wait' && g.t >= wait) { g.phase = 'pass'; g.t = 0; }
+    if (g.phase === 'pass') { const k = g.t / PASS, p = k + bend * Math.sin(k * Math.PI * 2); g.x = dir > 0 ? -0.2 + 1.4 * p : 1.2 - 1.4 * p; g.dir = dir; g.focus = g.needFocus ? 0.5 + 0.5 * Math.sin(g.t / 170 + ph) : 1; if (k >= 1) score(0); }
+    else if (g.phase === 'shot' && g.t > 800) { g.n += 1; if (g.n >= SHOTS) g.done = true; else next(); }
+  };
+  g.result = () => { const v = Math.round(g.points.reduce((a, b) => a + b, 0) / SHOTS); return { score: v, value: v, detail: `여섯 장 평균 ${v}점` }; };
+  return g;
+}
+
+// ───────── 그림: 잠깐 본 색을 기억해 칸마다 다시 칠한다. 두 장을 그린다 ─────────
+export const COLORS = [['빨강', '#dd6a62'], ['노랑', '#eac24f'], ['파랑', '#5b93d6'], ['초록', '#63ac74']], SHEETS = 2;
+export function drawing({ lv, ease = 0, seed = 1 }) {
+  const R = rng(seed), CELLS = at([4, 5, 6, 7, 9], lv), HUES = lv < 2 ? 3 : 4, SHOW = at([3000, 3200, 3500, 3800, 4600], lv) * (1 + ease);
+  const g = { kind: 'draw', phase: 'show', t: 0, sheet: 0, cells: [], order: [], i: 0, hits: 0, total: CELLS * SHEETS, show: SHOW, last: null, done: false, msg: '' };
+  const mix = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  const fresh = () => { const spots = mix([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, CELLS).sort((a, b) => a - b); g.cells = spots.map((at) => ({ at, hue: Math.floor(R() * HUES), mine: null })); g.order = g.cells.map((_, i) => i); if (lv >= 4) mix(g.order); g.i = 0; g.phase = 'show'; g.t = 0; g.msg = '색의 자리를 외우세요.'; };
+  fresh(); g.now = () => (g.phase === 'paint' ? g.cells[g.order[g.i]] : null);
+  g.press = (i) => { const c = g.now(); if (!c || g.t < 120) return; c.mine = i; g.last = i === c.hue; g.hits += g.last ? 1 : 0; g.msg = g.last ? '그 색이다.' : `${COLORS[c.hue][0]}이었다.`; g.i += 1; g.t = 0; if (g.i >= CELLS) g.phase = 'look'; };
+  g.release = () => {};
+  g.step = (dt) => { if (g.done) return; g.t += dt; if (g.phase === 'show' && g.t >= SHOW) { g.phase = 'paint'; g.t = 0; g.msg = '반짝이는 칸은 무슨 색이었나요?'; } else if (g.phase === 'look' && g.t > 1400) { g.sheet += 1; if (g.sheet >= SHEETS) g.done = true; else fresh(); } };
+  g.result = () => { const v = Math.round((g.hits / g.total) * 100); return { score: v, value: v, detail: `색 ${g.total}칸 가운데 ${g.hits}칸` }; };
+  return g;
+}
+
+// fmt: 기록을 글로 바꾸는 법(없으면 값과 unit). rule: 화면에 적는 방법. low: 작을수록 좋은 기록. unit: 기록 뒤에 붙는 말. foe: 함께 한 사람의 기록(고르게 흔들리는 0~1 r).
 export const GAMES = {
   fish: { make: fishing, title: '찌를 보고 낚아채기', unit: 'cm', rule: ['찌가 쑥 들어가면 누른다.', '꾹 누르면 감고, 줄이 붉어지면 뗀다.', '세 번 던질 수 있다.'], foe: (lv, r) => { const [, lo, hi] = FISH[lv - 1]; return r < 0.2 ? 0 : Math.round(lo + (hi - lo) * (r - 0.2)); } },
   golf: { make: golf, title: '세 홀 치기', unit: '타', low: true, rule: ['화살표가 깃발을 향할 때 누른다.', '힘이 노란 줄에 올 때 한 번 더 누른다.', '적게 칠수록 좋다. 바람, 모래, 연못을 살핀다.'], foe: (lv, r) => 5 + Math.floor(r * 6) },
   tennis: { make: tennis, title: '받아치기', unit: '개', rule: ['공이 왼쪽으로 오면 왼쪽, 오른쪽으로 오면 오른쪽을 누른다.', '노란 줄에 닿는 순간이 가장 좋다.', '레벨이 높으면 휘는 공이 섞인다.'], foe: (lv, r) => 7 + Math.floor(r * 6) },
+  run: { make: running, title: '숨 고르며 달리기', low: true, fmt: clockText, rule: ['누르고 있으면 빨라진다.', '숨이 줄면 떼서 고른다. 다 떨어지면 걷게 된다.', '오르막에서는 숨을 아끼고 내리막에서 달린다.'], foe: (lv, r) => Math.round(RUNS[lv - 1][1] * RUNS[lv - 1][2] * (0.98 + r * 0.45)) },
+  swim: { make: swimming, title: '팔 젓고 숨쉬기', low: true, fmt: clockText, rule: ['왼쪽과 오른쪽을 번갈아 누른다.', '고리가 닫히는 순간이 가장 좋다.', '숨이 줄면 가운데 숨을 누른다.'], foe: (lv, r) => Math.round(SWIMS[lv - 1][1] * SWIMS[lv - 1][2] * (0.98 + r * 0.45)) },
+  cook: { make: cooking, title: '순서와 불 맞추기', unit: '점', rule: ['재료가 나오는 순서를 외운다.', '같은 순서로 넣는다.', '노란 칸에 올 때 불을 끈다. 두 접시를 만든다.'] },
+  photo: { make: photoing, title: '순간 잡기', unit: '점', rule: ['지나가는 것이 네모 한가운데에 올 때 찍는다.', '모두 여섯 장을 찍는다.', '4레벨부터는 초점이 맞을 때를 함께 본다.'] },
+  draw: { make: drawing, title: '본 색 다시 칠하기', unit: '%', rule: ['칸마다 어떤 색인지 잠깐 보고 외운다.', '반짝이는 칸의 색을 고른다.', '두 장을 그린다.'] },
   music: { make: music, title: '음 맞추기', unit: '%', rule: ['음이 노란 줄에 닿을 때 그 줄을 누른다.', '정확할수록 소리가 맑다.', '레벨이 오르면 음이 많아지고 빨라진다.'] },
 };

@@ -9,6 +9,7 @@ import * as love from './love.js';
 import { groupOf, nameOf, say, judge, warm } from './meets.js';
 import { canNetwork, meetByNetwork } from './network.js';
 import { SCENES } from '../data/hobby_scenes.js';
+import { TIPS, PER } from '../data/hobby_tips.js';
 import { GAMES } from './minigames.js';
 import { TH, LEVELS, AGES, WAIT, ageOfHobby, capOf, hobbyOf, init, of, levelOf, start, addExp } from './hobby_level.js';
 
@@ -26,23 +27,36 @@ const plague = (s) => { const t = s.year * 100 + s.month; return t >= 202003 && 
 
 // 직접 하기(미니게임). 규칙은 minigames.js. 기록 x.rec = { 활동 레벨: { v, at } }는 활동마다 따로 남는다.
 export const recOf = (s, id, lv) => of(s, id)?.rec?.[lv]?.v ?? null;
-export const recText = (id, v) => (v == null ? '아직 없음' : `${v}${GAMES[id].unit}`);
+export const recText = (id, v) => (v == null ? '아직 없음' : GAMES[id].fmt?.(v) ?? `${v}${GAMES[id].unit}`);
 export function gameOf(s, id, lv) {
   const G = GAMES[id]; if (!G) return null; const x = of(s, id);
   const ease = Math.min(0.35, ((s.stats[hobbyOf(id).stat] ?? 0) / 200) * 0.25 + (geared(s, id) ? 0.1 : 0));
   return { ...G, id, lv, ease, seed: mon(s) * 97 + (x?.n ?? 0) * 13 + lv, rec: recOf(s, id, lv) };
 }
+// 취미 지식: 한 번 할 때마다 차례로 하나씩 배운다. 레벨마다 6개씩 열린다. 다 배웠으면 배운 것 하나를 다시 떠올린다. x.tip은 배운 개수.
+export const tipsOf = (s, id) => TIPS[id].slice(0, of(s, id)?.tip ?? 0).map(([title, text], i) => ({ title, text, lv: Math.floor(i / PER) + 1 }));
+export const tipTotal = (id) => TIPS[id].length;
+function learn(s, id) {
+  const x = of(s, id), all = TIPS[id], open = Math.min(all.length, levelOf(s, id) * PER), had = x.tip ?? 0, fresh = had < open;
+  if (fresh) { x.tip = had + 1; if (x.tip === all.length) (s.log ??= []).push(`${hobbyOf(id).name} 지식 ${all.length}가지를 모두 익혔다.`); }
+  const i = fresh ? had : Math.floor(roll(s, `ht${id}${x.n}`) * had), [title, text] = all[i]; return { title, text, lv: Math.floor(i / PER) + 1, fresh, n: x.tip, total: all.length };
+}
 const PLAYED = {
   fish: ['빈손으로 짐을 쌌다. 물소리는 실컷 들었다.', '손맛을 보고 놓아주었다.', '올리는 순간 옆자리 사람까지 일어섰다.'],
   golf: ['공을 찾아다닌 길이 더 길었다. 덕분에 많이 걸었다.', '마지막 홀에서 감을 잡았다.', '깃대 곁에 선 공을 한참 보았다.'],
   tennis: ['공을 줍는 시간이 길었다. 그래도 땀은 났다.', '공이 오가는 소리가 점점 길어졌다.', '팔이 먼저 공을 찾아갔다.'],
+  run: ['걷다 뛰다 했다. 그래도 끝까지 갔다.', '숨과 발이 어느새 같은 박자가 되었다.', '마지막 모퉁이에서 다리가 저절로 나갔다.'],
+  swim: ['물을 조금 먹었다. 그래도 벽은 짚었다.', '물이 뒤로 밀리는 느낌이 났다.', '물소리만 들렸다. 벽이 생각보다 빨리 왔다.'],
+  cook: ['모양은 이상했지만 다 먹었다.', '간이 맞았다. 다음에는 불을 조금 더 줄이기로 했다.', '접시가 비는 데 오래 걸리지 않았다.'],
+  photo: ['거의 하늘만 찍혔다. 하늘은 예뻤다.', '여섯 장 가운데 두 장이 마음에 들었다.', '한 장을 오래 들여다보았다. 그 순간이 그대로 있었다.'],
+  draw: ['보고 그린 것과 많이 달랐다. 그래도 내 그림이다.', '색 하나를 고치자 그림이 살아났다.', '붓을 놓고 한 걸음 물러섰다. 더 칠할 곳이 없었다.'],
   music: ['손가락이 자꾸 길을 잃었다. 그래도 끝까지 갔다.', '후렴에서 박자가 맞았다.', '마지막 음이 사라질 때까지 손을 떼지 않았다.'],
 };
 // 함께 하면 3레벨까지는 서로 겨룬다. 4레벨부터는 곁의 사람이 응원한다.
 function versus(s, id, lv, who, value) {
   const G = GAMES[id]; if (!who || lv > 3 || !G.foe) return null;
   const foe = G.foe(lv, roll(s, `hv${id}${lv}${of(s, id).n}${who}`)), d = (value - foe) * (G.low ? -1 : 1);
-  return say(`{n:은/는} ${foe === 0 ? '빈손이었다' : `${foe}${G.unit}였다`}. ${d > 0 ? '내가 이겼다.' : d < 0 ? '{n:이/가} 이겼다.' : '비겼다.'}`, who).replace('개였다', '개를 넘겼다');
+  return say(`{n:은/는} ${foe === 0 ? '빈손이었다' : `${recText(id, foe)}였다`}. ${d > 0 ? '내가 이겼다.' : d < 0 ? '{n:이/가} 이겼다.' : '비겼다.'}`, who).replace('개였다', '개를 넘겼다');
 }
 
 export const bgOf = (s, a) => (ageOfHobby(s) !== 'a' && a.young) || a.bg;
@@ -98,7 +112,7 @@ export function doHobby(s, id, lv, who = null, sceneId = null, i = 0, play = nul
   }
   const up = x.lv > before && before > 0 ? x.lv : 0; if (x.lv >= 5) s.flags[`취미고수:${id}`] = true;
   if (up) (s.log ??= []).push(`${H.name} ${up}레벨(${LEVELS[up - 1]})이 되었다.`);
-  return { ok: true, result: pts != null && pts < 40 ? 'flat' : KEY[v], text: line, detail: play?.detail ?? null, vs, record, game: pts != null, title: d ? say(d.title, who) : a.label, bg: bgOf(s, a), who, cost: can.cost, prize, pay: H.pay, up, opened: up ? H.acts[up - 1].label : null };
+  return { ok: true, result: pts != null && pts < 40 ? 'flat' : KEY[v], text: line, detail: play?.detail ?? null, vs, record, game: pts != null, tip: learn(s, id), title: d ? say(d.title, who) : a.label, bg: bgOf(s, a), who, cost: can.cost, prize, pay: H.pay, up, opened: up ? H.acts[up - 1].label : null };
 }
 // 첫 장비. 중학생부터 산다. 가게에서 같은 물건을 사도 장비로 친다.
 export function canGear(s, id) {

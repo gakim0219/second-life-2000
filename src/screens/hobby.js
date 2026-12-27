@@ -24,6 +24,7 @@ function result(ctx, r) {
   const s = ctx.s; ctx.save?.(); ctx.markStats?.();
   return [picture(s, r.bg, r.who, r.result), h('h2', { text: r.title }), h('p', { className: 'hb-text', role: 'status', text: r.text }),
     r.game ? h('div', { className: 'panel hb-score' }, h('b', { text: r.detail }), r.record ? h('em', { text: '새 기록' }) : null, r.vs ? h('p', { text: r.vs }) : null) : null,
+    r.tip ? h('div', { className: 'panel hb-tip' }, h('small', { text: r.tip.fresh ? `오늘 배운 것 · ${r.tip.n}/${r.tip.total}` : '다시 떠올린 것' }), h('b', { text: r.tip.title }), h('p', { text: r.tip.text })) : null,
     r.prize ? h('p', { className: 'panel hb-prize' }, `${r.pay} `, h('b', { className: 'num', text: won(r.prize) })) : null,
     r.up ? h('div', { className: 'panel hb-up' }, h('b', { text: `${r.up}레벨 · ${hob.LEVELS[r.up - 1]}` }), h('p', { text: `이제 '${r.opened}'도 할 수 있다.` })) : null];
 }
@@ -34,9 +35,15 @@ function play(ctx, id, lv, redraw) {
   const story = () => { const d = hob.sceneFor(s, id, lv, who); if (!d) { done(hob.doHobby(s, id, lv, who)); return; }
   box.replaceChildren(picture(s, d.bg, who), h('h2', { text: d.title }), h('p', { className: 'hb-text', text: d.text }), ...d.choices.map((label, i) => btn(label, () => done(hob.doHobby(s, id, lv, who, d.id, i)))), btn('오늘은 그만둔다', close, 'hb-quit')); };
   const g = hob.gameOf(s, id, lv); if (!g) { story(); return; }
-  const start = () => { game = playGame(box, g, hob.bgOf(s, hob.hobbyOf(id).acts[lv - 1]), (r) => { game = null; done(hob.doHobby(s, id, lv, who, null, 0, r)); }); };
+  const start = () => { game = playGame(box, g, id === 'cook' ? ['hb-kitchen'] : hob.bgOf(s, hob.hobbyOf(id).acts[lv - 1]), (r) => { game = null; done(hob.doHobby(s, id, lv, who, null, 0, r)); }); };
   box.replaceChildren(picture(s, hob.bgOf(s, hob.hobbyOf(id).acts[lv - 1]), who), h('h2', { text: g.title }), h('ol', { className: 'hb-rule' }, g.rule.map((t) => h('li', { text: t }))),
     h('p', { className: 'sub num', text: `내 최고 기록: ${hob.recText(id, g.rec)}` }), btn('직접 하기', start, 'main hb-start'), btn('평소처럼 하기', story, 'hb-story'), btn('오늘은 그만둔다', close, 'hb-quit'));
+}
+// 배운 것 모아 보기
+function notebook(ctx, s, id) {
+  const l = hob.tipsOf(s, id), H = hob.hobbyOf(id), box = h('div', { className: 'stack hobby' }), close = ctx.sheet(box);
+  box.append(h('h2', { text: `${H.icon} ${H.name} 공책` }), h('p', { className: 'sub num', text: `${hob.tipTotal(id)}가지 가운데 ${l.length}가지를 배웠다.` }),
+    ...hob.LEVELS.flatMap((w, i) => { const m = l.filter((t) => t.lv === i + 1); return m.length ? [h('h3', { className: 'hb-tier', text: `${i + 1}레벨 · ${w}` }), ...m.map((t) => h('div', { className: 'panel hb-tip' }, h('b', { text: t.title }), h('p', { text: t.text })))] : []; }), btn('닫기', close, 'main'));
 }
 function detail(ctx, s, params) {
   const id = params.id, v = hob.view(s, id), people = hob.companions(s), lv = Math.max(1, v.lv); if (!people.some((c) => c.id === who)) who = null;
@@ -51,6 +58,7 @@ function detail(ctx, s, params) {
     h('section', { className: 'stack' }, h('h2', { text: '무엇을' }), acts),
     h('section', { className: 'stack' }, v.geared ? h('p', { className: 'sub', text: `내 장비가 있어 실력이 더 빨리 는다.` }) : h('button', { type: 'button', className: 'btn hb-gear', disabled: !g.ok, on: { click: () => { const r = hob.buyGear(s, id); ctx.toast(r.ok ? r.text : r.why); ctx.save?.(); redraw(); } } }, h('b', { text: `${v.gear[0]} 사기` }), chip(g.ok ? won(g.cost) : g.why, !g.ok)),
       h('button', { type: 'button', className: 'btn hb-club', disabled: !club.ok, on: { click: () => { const r = hob.goClub(s, id); if (!r.ok) { ctx.toast(r.why); return; } ctx.save?.(); ctx.markStats?.(); redraw(); showMet(ctx, r); } } }, h('b', { text: '동호회 모임' }), chip(club.ok ? `${won(club.cost)} · 칸 1` : club.why, !club.ok))),
+    v.lv ? h('section', { className: 'stack' }, h('button', { type: 'button', className: 'btn hb-note', disabled: !hob.tipsOf(s, id).length, on: { click: () => notebook(ctx, s, id) } }, h('b', { text: '배운 것' }), chip(hob.tipsOf(s, id).length ? `${hob.tipsOf(s, id).length} / ${hob.tipTotal(id)}` : '한 번 하면 하나씩 배웁니다.'))) : null,
     memo.length ? h('section', { className: 'stack' }, h('h2', { text: '남은 순간' }), memo.slice(0, 10).map((m) => h('div', { className: 'panel hb-memo' }, h('b', { text: m.title }), h('small', { className: 'num', text: `${m.year}년 ${m.month}월 · ${m.whoName}` }), h('p', { text: m.line })))) : null);
 }
 export const screens = { hobby: (ctx, params = {}) => { hob.init(ctx.s); return hob.hobbyOf(params.id) ? detail(ctx, ctx.s, params) : list(ctx, ctx.s); } };
